@@ -1,14 +1,51 @@
+import { readFileSync } from "node:fs";
 import vinext from "vinext";
 import { defineConfig } from "vite";
-import hostingConfig from "./.openai/hosting.json";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { sites } from "./build/sites-vite-plugin";
 import { connectorPreview } from "./build/connector-preview-plugin.mjs";
 
+type HostingConfig = {
+  d1?: string;
+  r2?: string;
+};
+
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   "00000000-0000-4000-8000-000000000000";
 
-const { d1, r2 } = hostingConfig;
+function isHostingConfig(value: unknown): value is HostingConfig {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    (!("d1" in value) || typeof value.d1 === "string") &&
+    (!("r2" in value) || typeof value.r2 === "string")
+  );
+}
+
+function readHostingConfig(): HostingConfig {
+  try {
+    const config: unknown = JSON.parse(
+      readFileSync(new URL("./.openai/hosting.json", import.meta.url), "utf8"),
+    );
+    if (!isHostingConfig(config)) {
+      throw new Error("Invalid .openai/hosting.json: expected string d1 and r2 bindings.");
+    }
+    return config;
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "ENOENT"
+    ) {
+      return {};
+    }
+    throw error;
+  }
+}
+
+const { d1, r2 } = readHostingConfig();
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";

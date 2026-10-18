@@ -33,7 +33,7 @@ O projeto usa o ambiente local do Wrangler para simular os recursos Cloudflare. 
 - `public/cardapio/`: interface pública, estilos, scripts e imagens do cardápio.
 - `tests/`: testes automatizados das regras e fluxos do sistema.
 - `scripts/`: comandos de desenvolvimento, instalação e otimização de imagens.
-- `.openai/hosting.json`: identificador e recursos do projeto hospedado.
+- `.openai/hosting.json`: configuração local opcional dos bindings D1 e R2; não é necessária para builds remotos.
 
 ## Integrações
 
