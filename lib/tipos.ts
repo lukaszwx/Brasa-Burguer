@@ -1,0 +1,13 @@
+export type Categoria={id:string;nome:string;ordem:number};
+export type Produto={id:string;nome:string;descricao:string;precoCentavos:number;imagem:string;categoriaId:string;disponibilidade:string;destaque:number|boolean};
+export type Opcao={id:string;grupoId:string;nome:string;precoCentavos:number;limite:number;disponivel:number|boolean};
+export type Grupo={id:string;nome:string;minimo:number;maximo:number;opcoes:Opcao[]};
+export type Ingrediente={id:string;produtoId:string;nome:string;imagem?:string;incluida?:number;maxima?:number;disponivel?:boolean;precoExtraCentavos?:number};
+export type Vinculo={produtoId:string;grupoId:string};
+export type Horario={dia:number;inicio:string;fim:string};
+export type Avaliacao={autor:string;nota:number;texto:string;fonteUrl:string;data:string;autorizada:boolean};
+export type Configuracao={nome:string;logo:string;whatsapp:string;retirada:boolean;entrega:boolean;taxaEntregaCentavos:number;pedidoMinimoCentavos:number;horarios:Horario[];fusoHorario:string;endereco?:string;cidade?:string;estado?:string;cep?:string;emailContato?:string;prazoRetiradaMin?:number;prazoRetiradaMax?:number;prazoEntregaMin?:number;prazoEntregaMax?:number;googleAnalyticsId?:string;indexacaoAtiva?:boolean;imagemSocial?:string;avaliacoes?:Avaliacao[]};
+export type AdicionalCadastrado={id:string;nome:string;imagem:string;precoCentavos:number;limite:number;disponivel:boolean};
+export type Catalogo={categorias:Categoria[];produtos:Produto[];grupos:Grupo[];adicionaisCadastrados?:AdicionalCadastrado[];disponibilidadeAdicionais?:Record<string,boolean>;ingredientes:Ingrediente[];vinculos:Vinculo[];configuracao:Configuracao};
+export const configuracaoPadrao:Configuracao={nome:'Brasa Burger',logo:'',whatsapp:'',retirada:true,entrega:true,taxaEntregaCentavos:0,pedidoMinimoCentavos:0,horarios:[],fusoHorario:'America/Fortaleza',endereco:'',cidade:'',estado:'',cep:'',emailContato:'',prazoRetiradaMin:0,prazoRetiradaMax:0,prazoEntregaMin:0,prazoEntregaMax:0,googleAnalyticsId:'',indexacaoAtiva:false,imagemSocial:'',avaliacoes:[]};
+export type ItemPedido={produtoId:string;quantidade:number;removidos:string[];quantidadesIngredientes?:Record<string,number>;opcoes:Record<string,number>;observacao:string};

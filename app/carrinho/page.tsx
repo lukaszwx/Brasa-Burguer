@@ -1,0 +1,3 @@
+import html from '../../public/cardapio/index.html?raw';
+export const metadata={title:'Seu carrinho | Brasa Burger',description:'Revise os produtos, personalize adicionais e finalize seu pedido pelo WhatsApp.',robots:{index:false,follow:true}};
+export default function Carrinho(){const estilos=html.match(/<style>([\s\S]*?)<\/style>/)?.[1]||'',conteudo=html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/)?.[1]?.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')||'';return <><style dangerouslySetInnerHTML={{__html:estilos}}/><div className="pagina-carrinho" dangerouslySetInnerHTML={{__html:conteudo}}/><script src="/cardapio/cardapio.js" defer/></>}

@@ -1,0 +1,2 @@
+import {env} from 'cloudflare:workers';
+export async function GET(requisicao:Request){const chave=new URL(requisicao.url).pathname.split('/').pop()||'';if(!/^[a-zA-Z0-9-]+\.(jpg|png|webp)$/.test(chave))return new Response(null,{status:404});const arquivo=await env.BUCKET?.get(chave);if(!arquivo)return new Response(null,{status:404});const cabecalhos=new Headers({'Cache-Control':'public,max-age=31536000,immutable','X-Content-Type-Options':'nosniff'});arquivo.writeHttpMetadata(cabecalhos);return new Response(arquivo.body,{headers:cabecalhos});}

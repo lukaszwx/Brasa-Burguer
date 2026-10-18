@@ -1,0 +1,5 @@
+import html from '../public/cardapio/index.html?raw';
+import {carregarConfiguracao} from '../lib/configuracao-site';
+import {metadadosPagina,dadosNegocio,jsonSeguro} from '../lib/site';
+export async function generateMetadata(){return metadadosPagina(await carregarConfiguracao(),'/','Cardápio digital','Escolha seu hambúrguer, personalize os adicionais e prepare seu pedido para confirmar pelo WhatsApp. Veja preços, dúvidas e localização.')}
+export default async function Cardapio(){const config=await carregarConfiguracao(),negocio=dadosNegocio(config);const estilos=html.match(/<style>([\s\S]*?)<\/style>/)?.[1]||'',conteudo=html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/)?.[1]?.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')||'';return <><style dangerouslySetInnerHTML={{__html:estilos}}/><div className="pagina-cardapio" dangerouslySetInnerHTML={{__html:conteudo}}/>{negocio&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonSeguro(negocio)}}/>}<script src="/cardapio/cardapio.js" defer/></>}

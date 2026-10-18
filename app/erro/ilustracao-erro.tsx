@@ -1,0 +1,5 @@
+'use client';
+import {Breadcrumbs,RodapePublico} from '../moldura-publica';
+export default function IlustracaoErro({codigo='Ops',titulo='Não foi possível abrir esta página.',mensagem='Não foi possível abrir esta página. Vamos tentar de novo?',tentarNovamente}:{codigo?:string;titulo?:string;mensagem?:string;tentarNovamente?:()=>void}){
+ return <main className="pagina-erro"><a className="marca-erro" href="/">BRASA BURGER</a><Breadcrumbs nome="Página não encontrada" caminho="/erro"/><section className="conteudo-erro"><div className="arte-erro"><span aria-hidden="true">{codigo}</span><img src="/cardapio/assets/hamburguer-erro.png" alt="Hambúrguer com as camadas fora de ordem" width="360" height="360"/></div><p className="etiqueta-erro">UM PEQUENO IMPREVISTO</p><h1>{titulo}</h1><p className="mensagem-erro">{mensagem}</p><div className="acoes-erro">{tentarNovamente&&<button onClick={tentarNovamente} type="button">Tentar novamente</button>}<a href="/">Voltar ao cardápio<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div></section><p className="rodape-erro">Obrigado pela compreensão.</p><RodapePublico/></main>
+}
