@@ -69,3 +69,8 @@ O cliente vê os itens indisponíveis e não consegue aumentá-los. Carrinhos j�
 Na aba Adicionais e escolhas, use Cadastrar adicional para informar nome, enviar PNG/WebP transparente, definir preço por unidade, limite e disponibilidade. A imagem é redimensionada no navegador para uma miniatura de 192 px antes do upload autenticado ao R2. Nome, preços, limites e estado ficam no D1 (`configuracoes`, registro `adicionais-cadastrados`).
 
 Novos adicionais aparecem automaticamente nos hambúrgueres e combos. A lista permite editar os dados e alternar disponibilidade. Ajustes já salvos por produto preservam preço e limite; a biblioteca mantém nome, imagem e disponibilidade atualizados. Alterar preço na biblioteca atualiza os produtos que ainda usam o padrão. Até 100 adicionais próprios podem ser cadastrados. A exclusão de imagens órfãs continua fora do fluxo.
+
+## Verificacoes locais
+
+A partir da raiz, instale com npm ci. Use npm run build para compilar e node --test tests/*.test.cjs para rodar a suite. O comando npm run lint executa o ESLint.
+
