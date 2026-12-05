@@ -1,7 +1,11 @@
-import type { NextConfig } from "next";
+import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  outputFileTracingIncludes: {
+    '/': ['./public/cardapio/index.html'],
+    '/carrinho': ['./public/cardapio/index.html'],
+  },
+  serverExternalPackages: ['firebase-admin','cloudinary'],
 };
 
 export default nextConfig;

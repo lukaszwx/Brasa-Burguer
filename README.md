@@ -2,22 +2,21 @@
 
 Cardápio digital e painel administrativo. Catálogo, categorias, disponibilidade, imagens, personalizações e configurações do negócio.
 
-## Tecnologias
-React, TypeScript, Vinext, Cloudflare D1, R2 e Drizzle para migrações. Ícones SVG e CSS próprios.
+## Executar e publicar
 
-## Administração
-Acesse `/admin` com a conta autorizada. A variável de servidor `ADMIN_EMAIL_INICIAL` permite registrar a primeira identidade administrativa. Após o registro, a autorização usa o ID salvo no banco. Não existe cadastro público de administradores.
+Use Node.js 24 e npm. Instale com `npm ci`, rode `npm run dev` para desenvolvimento e `npm run build:vercel` para compilar na Vercel. Rode a suíte com `node --test tests/*.test.cjs`.
 
-Em um banco novo, use “Importar demonstração” no painel ou cadastre categorias e produtos do zero.
+O site usa Next.js, Cloud Firestore, Firebase Auth e Cloudinary. O Firestore é acessado pelo servidor. Os arquivos `firestore.rules` e `firestore.indexes.json` são próprios de um projeto Firebase dedicado ao Brasa Burger. Se o Firebase for compartilhado, incorpore os índices e revise as regras existentes antes de publicar as alterações.
 
-## Desenvolvimento
-Instale as dependências, gere as migrações com `npm run db:generate` quando alterar o schema e execute `npm run build`. Aplique as migrações locais pelo Wrangler antes de testar o banco local. O banco de produção é independente.
+### Configuração dos provedores
 
-## Limites desta etapa
-O cardápio continua privado até a liberação de acesso público. Configure o WhatsApp na aba Configurações antes de finalizar pedidos. O sistema prepara o pedido; a confirmação e o pagamento acontecem no WhatsApp. Pagamentos online, backups operacionais e limpeza de imagens órfãs ainda não foram implementados. Carrinho e favoritos persistem no mesmo navegador enquanto o armazenamento local estiver disponível.
+- Na Vercel, configure `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` e `FIREBASE_WEB_API_KEY` para o Firebase.
+- Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` para as imagens.
+- Defina `NEXT_PUBLIC_SITE_URL` com a origem pública final. Mantenha as chaves privadas nas configurações protegidas da hospedagem.
+- Ative o provedor E-mail/Senha no Firebase Auth. Depois de verificar o e-mail da conta administrativa, conceda o papel com `node --env-file=.env.local scripts/autorizar-admin-firebase.mjs UID`. A opção **Importar demonstração** no painel inicializa um catálogo de portfólio.
+- Para importar um catálogo existente, use uma cópia SQLite exportada do D1 e uma cópia local dos objetos do R2. Primeiro execute `node scripts/migrar-d1.mjs --banco CAMINHO.sqlite` para conferir as contagens. Depois execute `node --env-file=.env.local scripts/migrar-d1.mjs --banco CAMINHO.sqlite --imagens PASTA --aplicar`. O importador preserva os IDs, vínculos, chaves de pedido e links de avaliação. Cadastre as contas administrativas no Firebase separadamente.
 
-## Testes
-Execute `node tests/regras.test.cjs` para testar cálculos, limites, ingredientes e horários noturnos.
+O site prepara pedidos para o WhatsApp, onde o restaurante confirma e combina o pagamento. Carrinho e favoritos persistem no navegador. Backups operacionais e limpeza de imagens órfãs ainda precisam de configuração.
 
 ### Presença pública e páginas de apoio
 
@@ -38,7 +37,7 @@ Informe o ID de medição `G-...` no admin. O script do Google carrega somente a
 
 Na propriedade GA4, desative medição aprimorada de formulários, pesquisa interna e cliques externos para evitar coleta automática de dados do pedido. Os eventos enviados pelo código usam somente caminho de página sem query string e valores gerais. Admin e demonstração não carregam Analytics. Consulte a [documentação de consentimento do Google](https://developers.google.com/tag-platform/security/guides/consent?consentmode=basic).
 
-O pedido preparado fica em `sessionStorage` por até 30 minutos, nesta aba, para o botão de envio no WhatsApp. O carrinho continua em `localStorage`. Falha no armazenamento de sessão oferece o envio direto; não apaga o carrinho. Os pedidos agora são gravados no D1 com estado inicial preparado. Administradores confirmam, acompanham e concluem o atendimento.
+O pedido preparado fica em `sessionStorage` por até 30 minutos, nesta aba, para o botão de envio no WhatsApp. O carrinho continua em `localStorage`. Falha no armazenamento de sessão oferece o envio direto; não apaga o carrinho. Os pedidos agora são gravados no Firestore com estado inicial preparado. Administradores confirmam, acompanham e concluem o atendimento.
 
 ## Carrinho, atendimento e avaliações
 
@@ -47,7 +46,6 @@ O pedido preparado fica em `sessionStorage` por até 30 minutos, nesta aba, para
 - Ao marcar Entregue, copie o link exclusivo de avaliação e envie na conversa. Não é necessário cadastro. O token fica no fragmento da URL e não é enviado em eventos de Analytics; a página de avaliação não carrega Analytics.
 - Cada pedido concluído aceita uma avaliação, com autorização de publicação. Notas negativas não justificam ocultação. Moderação possui motivos e resposta pública.
 - Pedidos concluídos ou cancelados permitem remover nome, endereço e observações, preservando valores e avaliação autorizada. Não há limpeza automática dos registros; atenda pedidos de remoção pelo admin.
-- Migração aditiva `0003_massive_frank_castle.sql`: tabelas de pedidos e avaliações. Aplique depois de 0000–0002 ao D1 local no mesmo `.wrangler/state`.
 - GSAP serve localmente, com animações discretas e respeito a `prefers-reduced-motion`. Não há outras bibliotecas de animação.
 
 ## Miniaturas e telas pequenas
@@ -60,13 +58,13 @@ A personalização tem cabeçalho e ações separados da lista rolável, altura 
 
 ## Disponibilidade dos adicionais
 
-A aba Adicionais e escolhas lista as 13 ilustrações já presentes nos hambúrgueres. Disponibilizar/Indisponibilizar salva o estado global imediatamente no D1, em `configuracoes` (`disponibilidade-adicionais`), sem apagar configurações do negócio. Preço, quantidade incluída e limite continuam por produto em Personalizações.
+A aba Adicionais e escolhas lista as 13 ilustrações já presentes nos hambúrgueres. Disponibilizar/Indisponibilizar salva o estado global imediatamente no Firestore, sem apagar configurações do negócio. Preço, quantidade incluída e limite continuam por produto em Personalizações.
 
 O cliente vê os itens indisponíveis e não consegue aumentá-los. Carrinhos já salvos exigem remover esses adicionais para finalizar; o servidor verifica novamente a disponibilidade. Grupos de escolhas continuam com seus próprios controles e também respeitam a indisponibilidade global quando uma opção corresponde ao mesmo adicional.
 
 ## Cadastrar mais adicionais
 
-Na aba Adicionais e escolhas, use Cadastrar adicional para informar nome, enviar PNG/WebP transparente, definir preço por unidade, limite e disponibilidade. A imagem é redimensionada no navegador para uma miniatura de 192 px antes do upload autenticado ao R2. Nome, preços, limites e estado ficam no D1 (`configuracoes`, registro `adicionais-cadastrados`).
+Na aba Adicionais e escolhas, use Cadastrar adicional para informar nome, enviar PNG/WebP transparente, definir preço por unidade, limite e disponibilidade. A imagem é redimensionada no navegador para uma miniatura de 192 px antes do upload autenticado ao Cloudinary. Nome, preços, limites e estado ficam no Firestore.
 
 Novos adicionais aparecem automaticamente nos hambúrgueres e combos. A lista permite editar os dados e alternar disponibilidade. Ajustes já salvos por produto preservam preço e limite; a biblioteca mantém nome, imagem e disponibilidade atualizados. Alterar preço na biblioteca atualiza os produtos que ainda usam o padrão. Até 100 adicionais próprios podem ser cadastrados. A exclusão de imagens órfãs continua fora do fluxo.
 

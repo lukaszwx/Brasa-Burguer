@@ -1,6 +1,6 @@
 import type {Metadata} from 'next';
 import type {Configuracao} from './tipos';
-export const origemSite='https://brasa-burger-lucas-demo.epiccow8.chatgpt.site';
+export const origemSite=(typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_SITE_URL : undefined)?.replace(/\/$/,'') || 'https://brasa-burger.vercel.app';
 export const faqPadrao=[
  {pergunta:'Como faço meu pedido?',resposta:'Escolha um produto, personalize com os botões de mais e menos e adicione ao carrinho. Depois, revise o pedido e continue no WhatsApp. O restaurante confirma disponibilidade, pagamento e prazo.'},
  {pergunta:'Posso adicionar ou retirar itens?',resposta:'Sim. Abra a personalização ou toque em Editar pedido no carrinho. Os adicionais mostram o preço por unidade. Retirar itens da receita não reduz o preço do produto.'},

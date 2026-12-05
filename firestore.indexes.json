@@ -1,0 +1,21 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "brasa_categorias",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "ordem", "order": "ASCENDING"},
+        {"fieldPath": "nome", "order": "ASCENDING"}
+      ]
+    },
+    {
+      "collectionGroup": "brasa_avaliacoes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {"fieldPath": "estado", "order": "ASCENDING"},
+        {"fieldPath": "criado_em", "order": "DESCENDING"}
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

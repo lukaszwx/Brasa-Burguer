@@ -1,4 +1,37 @@
-import {env} from 'cloudflare:workers';
 import {mesmaOrigem,verificarAdministrador} from '../../../../lib/autorizacao';
-export async function GET(requisicao:Request){if(!await verificarAdministrador())return Response.json({erro:'Acesso restrito.'},{status:403});const parametros=new URL(requisicao.url).searchParams,antes=Number(parametros.get('antes'))||Date.now()+1,ultimo=parametros.get('ultimo')||'';const dados=await env.DB!.prepare('SELECT * FROM avaliacoes_pedidos WHERE criado_em<? OR (criado_em=? AND id<?) ORDER BY criado_em DESC,id DESC LIMIT 50').bind(antes,antes,ultimo).all();return Response.json(dados.results,{headers:{'Cache-Control':'no-store'}})}
-export async function PATCH(requisicao:Request){if(!mesmaOrigem(requisicao)||!await verificarAdministrador())return Response.json({erro:'Acesso restrito.'},{status:403});try{if(!env.DB)return Response.json({erro:'Banco indisponível.'},{status:503});const dados=await requisicao.json() as {id:string;estado:string;motivo:string;resposta:string};if(!['pendente','publicada','oculta'].includes(dados.estado)||typeof dados.resposta!=='string'||dados.resposta.length>1000)throw new Error('Dados inválidos.');if(dados.estado==='oculta'&&!['Dados pessoais','Ofensa ou ameaça','Spam ou conteúdo sem relação com o pedido'].includes(dados.motivo))throw new Error('Informe um motivo de moderação. Notas negativas não justificam ocultar.');await env.DB!.prepare('UPDATE avaliacoes_pedidos SET estado=?,motivo=?,resposta=? WHERE id=?').bind(dados.estado,dados.estado==='oculta'?dados.motivo:'',dados.resposta.trim(),dados.id).run();return Response.json({sucesso:true})}catch(erro){return Response.json({erro:erro instanceof Error?erro.message:'Dados inválidos.'},{status:400})}}
+import {listarAvaliacoes,moderarAvaliacao} from '../../../../lib/provedores/avaliacoes';
+
+const headers = {'Cache-Control':'no-store'};
+const idValido = /^[a-zA-Z0-9-]{1,80}$/;
+const motivos = ['Dados pessoais','Ofensa ou ameaça','Spam ou conteúdo sem relação com o pedido'];
+
+function falha(erro:string,status:number) {
+  return Response.json({erro},{status,headers});
+}
+
+export async function GET(requisicao:Request) {
+  if (!await verificarAdministrador()) return falha('Acesso restrito.',403);
+  const parametros = new URL(requisicao.url).searchParams;
+  const antes = Number(parametros.get('antes'));
+  const ultimo = parametros.get('ultimo') || '';
+  if (parametros.has('antes') && (!Number.isSafeInteger(antes) || antes < 1 || !idValido.test(ultimo))) return falha('Página inválida.',400);
+  try {
+    return Response.json(await listarAvaliacoes(antes,ultimo),{headers});
+  } catch {
+    return falha('Não foi possível listar as avaliações.',503);
+  }
+}
+
+export async function PATCH(requisicao:Request) {
+  if (!mesmaOrigem(requisicao) || !await verificarAdministrador()) return falha('Acesso restrito.',403);
+  const dados = await requisicao.json().catch(()=>null) as Record<string,unknown>|null;
+  if (!dados || typeof dados.id!=='string' || !idValido.test(dados.id) || typeof dados.estado!=='string' || !['pendente','publicada','oculta'].includes(dados.estado) ||
+      typeof dados.resposta!=='string' || dados.resposta.length>1000) return falha('Dados inválidos.',400);
+  if (dados.estado==='oculta' && (typeof dados.motivo!=='string' || !motivos.includes(dados.motivo))) return falha('Informe um motivo de moderação.',400);
+  try {
+    await moderarAvaliacao(dados.id,{estado:dados.estado,motivo:dados.estado==='oculta'?String(dados.motivo):'',resposta:dados.resposta.trim()});
+    return Response.json({sucesso:true},{headers});
+  } catch {
+    return falha('Não foi possível atualizar a avaliação.',503);
+  }
+}

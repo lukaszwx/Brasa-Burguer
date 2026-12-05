@@ -1,5 +1,36 @@
-import {env} from 'cloudflare:workers';
-import {mesmaOrigem,verificarAdministrador} from '../../../../lib/autorizacao';
-import {podeMudarEstado} from '../../../../lib/estados-pedido';
-export async function GET(requisicao:Request){if(!await verificarAdministrador())return Response.json({erro:'Acesso restrito.'},{status:403});const parametros=new URL(requisicao.url).searchParams,antes=Number(parametros.get('antes'))||Date.now()+1,ultimo=parametros.get('ultimo')||'';const resultado=await env.DB!.prepare('SELECT * FROM pedidos WHERE criado_em<? OR (criado_em=? AND id<?) ORDER BY criado_em DESC,id DESC LIMIT 50').bind(antes,antes,ultimo).all();return Response.json(resultado.results,{headers:{'Cache-Control':'no-store'}})}
-export async function PATCH(requisicao:Request){if(!mesmaOrigem(requisicao)||!await verificarAdministrador())return Response.json({erro:'Acesso restrito.'},{status:403});try{if(!env.DB)return Response.json({erro:'Banco indisponível.'},{status:503});const dados=await requisicao.json() as {id:string;estado:string;apagarDados?:boolean};const pedido=await env.DB!.prepare('SELECT estado,resumo FROM pedidos WHERE id=?').bind(dados.id).first<{estado:string;resumo:string}>();if(!pedido)throw new Error('Pedido não encontrado.');if(dados.apagarDados){if(!['entregue','cancelado'].includes(pedido.estado))throw new Error('Conclua o atendimento primeiro.');const resumo=JSON.parse(pedido.resumo);for(const linha of resumo.linhas)linha.observacao='';await env.DB!.prepare("UPDATE pedidos SET nome='',endereco='',observacao='',resumo=? WHERE id=?").bind(JSON.stringify(resumo),dados.id).run()}else{if(!podeMudarEstado(pedido.estado,dados.estado))throw new Error('Transição de estado inválida.');const resultado=await env.DB!.prepare('UPDATE pedidos SET estado=? WHERE id=? AND estado=?').bind(dados.estado,dados.id,pedido.estado).run();if(!resultado.meta.changes)throw new Error('O pedido foi atualizado. Recarregue.')}return Response.json({sucesso:true})}catch(erro){return Response.json({erro:erro instanceof Error?erro.message:'Não foi possível atualizar.'},{status:400})}}
+import {mesmaOrigem, verificarAdministrador} from '../../../../lib/autorizacao';
+import {editarPedido, listarPedidos} from '../../../../lib/provedores/pedidos';
+
+const cabecalhos = {'Cache-Control': 'no-store'};
+const idValido = /^[a-zA-Z0-9-]{1,80}$/;
+
+function falha(erro: string, status: number) {
+  return Response.json({erro}, {status, headers: cabecalhos});
+}
+
+export async function GET(requisicao: Request) {
+  if (!await verificarAdministrador()) return falha('Acesso restrito.', 403);
+  const parametros = new URL(requisicao.url).searchParams;
+  const antes = Number(parametros.get('antes'));
+  const ultimo = parametros.get('ultimo') || '';
+  if (parametros.has('antes') && (!Number.isSafeInteger(antes) || antes < 1 || !idValido.test(ultimo))) {
+    return falha('Página inválida.', 400);
+  }
+  try {
+    return Response.json(await listarPedidos(antes, ultimo), {headers: cabecalhos});
+  } catch {
+    return falha('Não foi possível carregar os pedidos.', 503);
+  }
+}
+
+export async function PATCH(requisicao: Request) {
+  if (!mesmaOrigem(requisicao) || !await verificarAdministrador()) return falha('Acesso restrito.', 403);
+  const dados = await requisicao.json().catch(() => null) as Record<string,unknown>|null;
+  if (!dados || typeof dados.id !== 'string' || !idValido.test(dados.id)) return falha('Pedido inválido.', 400);
+  try {
+    const erro = await editarPedido(dados.id, typeof dados.estado === 'string' ? dados.estado : '', dados.apagarDados === true);
+    return erro ? falha(erro, 400) : Response.json({sucesso:true}, {headers: cabecalhos});
+  } catch {
+    return falha('Não foi possível atualizar o pedido.', 503);
+  }
+}

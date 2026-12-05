@@ -4,6 +4,7 @@ const {podeMudarEstado,validarAvaliacao}=contexto.exports;
 assert(podeMudarEstado('preparado','confirmado'));assert(podeMudarEstado('preparando','entregue'));assert(!podeMudarEstado('preparado','entregue'));assert(!podeMudarEstado('entregue','preparado'));assert(!podeMudarEstado('cancelado','confirmado'));
 assert.throws(()=>validarAvaliacao({nome:'Cliente',nota:5,comentario:''}),/Autorize/);assert.throws(()=>validarAvaliacao({nome:'Cliente',nota:6,comentario:'',autorizacao:true}),/nota/);
 assert.equal(validarAvaliacao({nome:' Cliente ',nota:1,comentario:'Não gostei',autorizacao:true}).nota,1);
+assert.throws(()=>validarAvaliacao({nome:'Nome <apelido>',nota:5,comentario:'',autorizacao:true}),/nome público/);
 const {execFileSync}=require('node:child_process');execFileSync('python',['-c',`
 import sqlite3,pathlib
 banco=sqlite3.connect(':memory:');banco.execute('PRAGMA foreign_keys=ON')
