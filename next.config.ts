@@ -5,7 +5,8 @@ const nextConfig: NextConfig = {
     '/': ['./public/cardapio/index.html'],
     '/carrinho': ['./public/cardapio/index.html'],
   },
-  serverExternalPackages: ['firebase-admin','cloudinary'],
+  serverExternalPackages: ['cloudinary'],
+  transpilePackages: ['firebase-admin','jwks-rsa','jose'],
 };
 
 export default nextConfig;
