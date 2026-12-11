@@ -26,17 +26,22 @@ export async function carregarConfiguracao() {
 export async function carregarCatalogo(administrativo = false) {
   const {banco, categorias, produtos, grupos, configuracao, adicionais, disponibilidade} = colecoesCatalogo();
   const [cat, prod, grupo, config, extra, estoque] = await banco.runTransaction(transacao => Promise.all([
-    transacao.get(categorias.orderBy('ordem').orderBy('nome')),
+    transacao.get(categorias.orderBy('ordem')),
     transacao.get(produtos.orderBy('nome')),
     transacao.get(grupos.orderBy('nome')),
     transacao.get(configuracao),
     transacao.get(adicionais),
     transacao.get(disponibilidade),
-  ]), {readOnly:true});
+  ]), {readOnly:true}).catch((erro:unknown) => {
+    const codigo = (erro as {code?:unknown} | null)?.code;
+    console.error('Falha na consulta do catálogo ao Firestore', typeof codigo === 'number' ? codigo : 'sem código');
+    throw erro;
+  });
   const registros = prod.docs.map(doc => doc.data() as ProdutoSalvo)
     .filter(produto => administrativo || produto.disponibilidade !== 'oculto');
   return completarAdicionais({
-    categorias: cat.docs.map(doc => doc.data() as Categoria),
+    categorias: cat.docs.map(doc => doc.data() as Categoria)
+      .sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, 'pt-BR')),
     produtos: registros.map(({id,nome,descricao,precoCentavos,imagem,categoriaId,disponibilidade,destaque}) =>
       ({id,nome,descricao,precoCentavos,imagem,categoriaId,disponibilidade,destaque})),
     grupos: grupo.docs.map(doc => doc.data() as Grupo),
