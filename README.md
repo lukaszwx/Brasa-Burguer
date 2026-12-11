@@ -72,3 +72,18 @@ Novos adicionais aparecem automaticamente nos hambúrgueres e combos. A lista pe
 
 A partir da raiz, instale com npm ci. Use npm run build para compilar e node --test tests/*.test.cjs para rodar a suite. O comando npm run lint executa o ESLint.
 
+
+## Preparação do pagamento online
+
+O provedor previsto para cobrança online é o Mercado Pago Checkout Pro. Em uma instalação por restaurante, use uma aplicação Mercado Pago pertencente ao próprio estabelecimento. As variáveis do servidor para essa instalação são:
+
+| Variável | Valor esperado |
+| --- | --- |
+| `MERCADO_PAGO_AMBIENTE` | `teste` durante a validação. `producao` identifica a configuração que será usada para cobranças reais depois da integração. |
+| `MERCADO_PAGO_ACCESS_TOKEN` | Access Token da aplicação e do ambiente correspondente. |
+| `MERCADO_PAGO_SELLER_ID` | ID numérico da conta do restaurante que deve receber. Use o ID da conta, já que o ID da aplicação identifica outro recurso. |
+| `MERCADO_PAGO_WEBHOOK_SECRET` | Segredo de assinatura das notificações da aplicação. Configure o webhook depois de implementar e publicar o endpoint. |
+
+O painel indica a presença dessas variáveis em **Configurações → Formas de pagamento → Configuração do pagamento online**. A tela é restrita a administradores. Suas indicações não validam as chaves no Mercado Pago e não ativam cobranças.
+
+Quando o fluxo online for implementado, o servidor deverá gerar a cobrança com o valor do pedido, manter uma referência estável, conferir assinatura e dados do provedor e verificar a conta recebedora antes de atualizar o estado de pagamento. Teste cobranças com credenciais de teste. O checkout público atual continua oferecendo os métodos manuais configurados pelo restaurante.
