@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),ts=require('typescript');
 function carregar(caminho,dependencias={}){const codigo=ts.transpileModule(fs.readFileSync(caminho,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const contexto={exports:{},require:nome=>dependencias[nome]||{},Intl,Date,Set,URL};vm.createContext(contexto);vm.runInContext(codigo,contexto);return contexto.exports;}
-const tipos=carregar('lib/tipos.ts'),regras=carregar('lib/regras.ts',{'./tipos':tipos});
+const tipos=carregar('lib/tipos.ts'),pagamentos=carregar('lib/pagamentos.ts'),regras=carregar('lib/regras.ts',{'./tipos':tipos,'./pagamentos':pagamentos});
 const config={...tipos.configuracaoPadrao,whatsapp:'5586999999999',taxaEntregaCentavos:500};
 const catalogo={configuracao:config,produtos:[{id:'p',nome:'Burger',precoCentavos:2490,disponibilidade:'ativo'}],ingredientes:[{id:'cebola',produtoId:'p',nome:'Cebola'}],vinculos:[{produtoId:'p',grupoId:'extras'},{produtoId:'p',grupoId:'ponto'}],grupos:[{id:'extras',nome:'Extras',minimo:0,maximo:3,opcoes:[{id:'bacon',nome:'Bacon',precoCentavos:400,limite:2,disponivel:true},{id:'carne',nome:'Carne extra',precoCentavos:800,limite:1,disponivel:true}]},{id:'ponto',nome:'Ponto da carne',minimo:1,maximo:1,opcoes:[{id:'medio',nome:'Ao ponto',precoCentavos:0,limite:1,disponivel:true}]}]};
 const item={produtoId:'p',quantidade:2,removidos:['cebola'],opcoes:{bacon:2,carne:1,medio:1},observacao:''};
@@ -32,3 +32,13 @@ const avaliacao={autor:'Cliente real',nota:5,texto:'Avaliação recebida',fonteU
 assert.equal(regras.validarConfiguracao({...config,avaliacoes:[avaliacao]}).avaliacoes.length,1);
 for(const invalida of [{...avaliacao,autorizada:false},{...avaliacao,fonteUrl:'javascript:alert(1)'},{...avaliacao,data:'2026-02-30'},{...avaliacao,nota:6}])assert.throws(()=>regras.validarConfiguracao({...config,avaliacoes:[invalida]}));
 console.log('OK: GA4, prazos e avaliações com fonte, data válida e autorização.');
+
+assert.equal(pagamentos.selecionarPagamento(undefined,'',null,3500),null);
+assert.equal(pagamentos.selecionarPagamento(['dinheiro'],'dinheiro',5000,3500).estado,'pendente');
+assert.throws(()=>pagamentos.selecionarPagamento(['dinheiro'],'pix_manual',null,3500),/disponível/);
+assert.throws(()=>pagamentos.selecionarPagamento(['dinheiro'],'dinheiro',3499,3500),/troco/);
+assert.throws(()=>pagamentos.selecionarPagamento(['pix_manual'],'pix_manual',5000,3500),/troco/);
+assert.throws(()=>regras.validarConfiguracao({...config,meiosPagamento:['pix_manual','pix_manual']}),/pagamento/);
+assert.throws(()=>regras.validarConfiguracao({...config,meiosPagamento:['__proto__']}),/pagamento/);
+assert.equal(pagamentos.referenciaPix('e'+'0'.repeat(31)),'E'+'0'.repeat(31));
+assert.equal(pagamentos.referenciaPix('comprovante'),null);

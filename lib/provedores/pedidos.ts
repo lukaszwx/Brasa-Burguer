@@ -1,3 +1,4 @@
+import {referenciaPix,type PagamentoManual} from '../pagamentos';
 import {FieldPath} from 'firebase-admin/firestore';
 import {bancoBrasa} from './firebase';
 import {podeMudarEstado} from '../estados-pedido';
@@ -8,6 +9,7 @@ type EntradaPedido = {
   endereco: string;
   observacao: string;
   recebimento: string;
+  pagamento?: PagamentoManual|null;
 };
 
 type Pedido = EntradaPedido & {
@@ -63,7 +65,37 @@ export async function editarPedido(id: string, estado: string, apagarDados: bool
       return null;
     }
     if (!podeMudarEstado(pedido.estado, estado)) return 'Transição de estado inválida.';
+    if (estado===pedidoEntregue && pedido.pagamento && pedido.pagamento.estado!=='recebido') return 'Confirme o recebimento antes de concluir o pedido.';
     transacao.update(documento, {estado});
+    return null;
+  });
+}
+
+export async function confirmarRecebimento(id:string, operador:string, valor:unknown, referenciaInformada:unknown) {
+  const banco=bancoBrasa();
+  const documento=banco.collection('brasa_pedidos').doc(id);
+  return banco.runTransaction(async transacao=>{
+    const pedido=(await transacao.get(documento)).data() as Pedido|undefined;
+    const pagamento=pedido?.pagamento;
+    if (!pedido || pagamento?.fluxo!=='manual') return 'Pedido sem pagamento manual.';
+    if (!['confirmado','preparando'].includes(pedido.estado)) return 'Confirme o pedido antes de registrar o recebimento.';
+    const {total}=JSON.parse(pedido.resumo) as {total:number};
+    if (!Number.isSafeInteger(valor) || valor!==total) return 'O valor recebido precisa ser igual ao total do pedido.';
+    const referencia=pagamento.meio==='pix_manual'?referenciaPix(referenciaInformada):null;
+    if (pagamento.meio==='pix_manual'&&!referencia) return 'Informe o identificador da transação Pix (EndToEndId).';
+    if (pagamento.estado==='recebido') {
+      return pagamento.confirmacao?.referencia===referencia?null:'Este pedido já tem um recebimento registrado.';
+    }
+    if (referencia) {
+      const indice=banco.collection('brasa_referencias_pix').doc(referencia);
+      const anterior=await transacao.get(indice);
+      if (anterior.exists) return 'Esse Pix já foi usado para confirmar um pedido.';
+      transacao.create(indice,{pedidoId:id});
+    }
+    transacao.update(documento,{
+      'pagamento.estado':'recebido',
+      'pagamento.confirmacao':{valorCentavos:total,operador,confirmadoEm:Date.now(),referencia},
+    });
     return null;
   });
 }

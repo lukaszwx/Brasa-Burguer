@@ -1,6 +1,11 @@
+import {meioManualValido} from './pagamentos';
 import {configuracaoPadrao,type Configuracao,type Grupo,type Catalogo,type ItemPedido} from './tipos';
 export function validarConfiguracao(dados:unknown):Configuracao{
  if(!dados||typeof dados!=='object')throw new Error('Configuração inválida.');const config=dados as Configuracao;
+ if(config.meiosPagamento!==undefined&&(!Array.isArray(config.meiosPagamento)||config.meiosPagamento.length>3||
+    !config.meiosPagamento.every(meioManualValido)||new Set(config.meiosPagamento).size!==config.meiosPagamento.length)){
+  throw new Error('Formas de pagamento inválidas.');
+ }
  if(typeof config.nome!=='string'||!config.nome.trim()||config.nome.length>100)throw new Error('Nome do negócio inválido.');
  if(typeof config.whatsapp!=='string'||(config.whatsapp!==''&&!/^55\d{10,11}$/.test(config.whatsapp)))throw new Error('Informe o WhatsApp com 55, DDD e número.');
  if(typeof config.logo!=='string'||(config.logo&&!/^\/api\/imagens\/[a-zA-Z0-9.-]+$/.test(config.logo)))throw new Error('Logo inválida.');

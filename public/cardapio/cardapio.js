@@ -49,10 +49,30 @@ function assinatura(item){return JSON.stringify([item.produtoId,[...item.removid
 function aplicarConfiguracao(){
  const config=catalogo.configuracao;if(demonstracao)document.querySelectorAll('a[href="/carrinho"]').forEach(link=>link.href='/carrinho?demonstracao=ingredientes');document.title=(location.pathname==='/carrinho'?'Seu carrinho':'Cardápio digital')+' | '+config.nome;document.querySelectorAll('.brand').forEach(marca=>{marca.textContent=config.nome;if(config.logo){const imagem=document.createElement('img');imagem.src=config.logo;imagem.alt=config.nome;imagem.className='logo-marca';marca.prepend(imagem)}});
  const atual=elemento('delivery').value;elemento('delivery').innerHTML=(config.retirada?'<option value="retirada">Retirada no balcão</option>':'')+(config.entrega?'<option value="entrega">Entrega</option>':'');if([...elemento('delivery').options].some(o=>o.value===atual))elemento('delivery').value=atual;
- atualizarRecebimento();atendimentoAberto=verificarHorario(config);elemento('estado-negocio').textContent=atendimentoAberto?'Atendimento disponível · personalize seu pedido e finalize pelo WhatsApp.':'Fora do horário de atendimento · você pode explorar e montar seu carrinho.';
+ atualizarPagamento();atualizarRecebimento();atendimentoAberto=verificarHorario(config);elemento('estado-negocio').textContent=atendimentoAberto?'Atendimento disponível · personalize seu pedido e finalize pelo WhatsApp.':'Fora do horário de atendimento · você pode explorar e montar seu carrinho.';
 }
 function verificarHorario(config){if(!config.horarios.length)return true;const partes=new Intl.DateTimeFormat('en-US',{timeZone:config.fusoHorario,weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const pegar=tipo=>partes.find(p=>p.type===tipo)?.value||'';const dia=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(pegar('weekday')),minutos=Number(pegar('hour'))*60+Number(pegar('minute'));const converter=h=>Number(h.slice(0,2))*60+Number(h.slice(3));return config.horarios.some(h=>{const inicio=converter(h.inicio),fim=converter(h.fim);return inicio<fim?h.dia===dia&&minutos>=inicio&&minutos<fim:(h.dia===dia&&minutos>=inicio)||((h.dia+1)%7===dia&&minutos<fim)})}
-function atualizarRecebimento(){const entrega=elemento('delivery').value==='entrega';elemento('address-wrap').hidden=!entrega;elemento('address').required=entrega;desenharCarrinho()}
+function atualizarPagamento(){
+ const metodos={pix_manual:'Combinar Pix pelo WhatsApp',cartao_presencial:'Cartão',dinheiro:'Dinheiro'};
+ const meios=(catalogo?.configuracao.meiosPagamento||[]).filter(meio=>Object.hasOwn(metodos,meio));
+ const campo=elemento('payment-method'),anterior=campo.value;
+ campo.replaceChildren();
+ if(meios.length>1)campo.add(new Option('Selecione',''));
+ for(const meio of meios)campo.add(new Option(metodos[meio],meio));
+ if(meios.includes(anterior))campo.value=anterior;
+ elemento('payment-wrap').hidden=!meios.length;
+ campo.disabled=!meios.length;
+ campo.required=Boolean(meios.length);
+ atualizarDetalhePagamento();
+}
+function atualizarDetalhePagamento(){
+ const metodo=elemento('payment-method').value,entrega=elemento('delivery').value==='entrega';
+ const dinheiro=metodo==='dinheiro';
+ elemento('change-wrap').hidden=!dinheiro;
+ elemento('change-amount').disabled=!dinheiro;
+ elemento('payment-help').textContent=metodo==='pix_manual'?'Combine o Pix com o restaurante no WhatsApp.':metodo==='cartao_presencial'?(entrega?'Pague na maquininha ao receber.':'Pague na maquininha ao retirar.'):'';
+}
+function atualizarRecebimento(){const entrega=elemento('delivery').value==='entrega';elemento('address-wrap').hidden=!entrega;elemento('address').required=entrega;atualizarDetalhePagamento();desenharCarrinho()}
 async function carregarCatalogo(){
  try{const resposta=await fetch(demonstracao?'/cardapio/demonstracao.json':'/api/catalogo',{cache:'no-store'});if(!resposta.ok)throw new Error();catalogo=await resposta.json();
  if(!demonstracao&&!armazenamento.ler(chaveItens)){const antigo=armazenamento.ler('brasa-cart')||{};itens=Object.entries(antigo).filter(([id,q])=>catalogo.produtos.some(p=>p.id===id)&&Number.isInteger(q)&&q>0&&q<=99).map(([id,q])=>({produtoId:id,quantidade:q,removidos:[],opcoes:{},observacao:''}))}
@@ -81,13 +101,24 @@ elemento('form-personalizacao').addEventListener('submit',evento=>{evento.preven
  if(igual!==-1){itens[igual].quantidade+=rascunho.quantidade;if(chaveEdicao!==null)itens.splice(chaveEdicao,1)}else if(chaveEdicao!==null)itens[chaveEdicao]=rascunho;else itens.push(rascunho);
  armazenamento.salvar(chaveItens,itens);desenharCarrinho();elemento('personalizar').close();window.dispatchEvent(new CustomEvent('brasa-evento',{detail:{nome:chaveEdicao===null?'add_to_cart':'edit_cart'}}));avisar('Carrinho atualizado');
 });
+elemento('payment-method').addEventListener('change',atualizarDetalhePagamento);
 elemento('delivery').addEventListener('change',atualizarRecebimento);
 elemento('order').addEventListener('submit',async evento=>{
  evento.preventDefault();if(finalizando||!catalogo||!itens.length||demonstracao)return;
- const assinaturaEnvio=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([itens,elemento('delivery').value,elemento('name').value,elemento('address').value,elemento('notes').value]))))).map(byte=>byte.toString(16).padStart(2,'0')).join('');let tentativa=armazenamento.ler('brasa-tentativa-pedido');if(!tentativa||tentativa.assinatura!==assinaturaEnvio){tentativa={assinatura:assinaturaEnvio,chave:crypto.randomUUID()}}
+ const resumo=desenharCarrinho();
+ const meioPagamento=elemento('payment-method').value;
+ const campoTroco=elemento('change-amount');
+ const trocoParaCentavos=meioPagamento==='dinheiro'&&campoTroco.value?Math.round(campoTroco.valueAsNumber*100):null;
+ if(trocoParaCentavos!==null&&trocoParaCentavos<resumo.total){elemento('status').textContent='O valor para troco deve cobrir o total.';campoTroco.focus();return}
+ finalizando=true;desenharCarrinho();elemento('status').textContent='Validando seu pedido…';
+ try{
+ const pedidoAtual={itens,recebimento:elemento('delivery').value,nome:elemento('name').value,endereco:elemento('address').value,observacao:elemento('notes').value,meioPagamento,trocoParaCentavos,totalExibido:resumo.total,precosExibidos:resumo.precos};
+ const corpo=JSON.stringify(pedidoAtual);
+ const assinaturaEnvio=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(corpo)))).map(byte=>byte.toString(16).padStart(2,'0')).join('');
+ let tentativa=armazenamento.ler('brasa-tentativa-pedido');
+ if(!tentativa||tentativa.assinatura!==assinaturaEnvio)tentativa={assinatura:assinaturaEnvio,chave:crypto.randomUUID()};
  armazenamento.salvar('brasa-tentativa-pedido',tentativa);
- const resumo=desenharCarrinho();finalizando=true;desenharCarrinho();elemento('status').textContent='Validando seu pedido…';
- try{const resposta=await fetch('/api/pedido',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chave:tentativa.chave,itens,recebimento:elemento('delivery').value,nome:elemento('name').value,endereco:elemento('address').value,observacao:elemento('notes').value,totalExibido:resumo.total,precosExibidos:resumo.precos})});const resultado=await resposta.json();if(!resposta.ok){if(resposta.status===409)await carregarCatalogo();throw new Error(resultado.erro)}
+ const resposta=await fetch('/api/pedido',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...JSON.parse(corpo),chave:tentativa.chave})});const resultado=await resposta.json();if(!resposta.ok){if(resposta.status===409)await carregarCatalogo();throw new Error(resultado.erro)}
  try{localStorage.removeItem('brasa-tentativa-pedido')}catch{}
  window.dispatchEvent(new CustomEvent('brasa-evento',{detail:{nome:'begin_checkout',valor:resumo.total/100}}));
  try{sessionStorage.setItem('brasa-pedido-preparado',JSON.stringify({url:resultado.url,criadoEm:Date.now(),total:resumo.total,quantidade:itens.reduce((soma,item)=>soma+item.quantidade,0)}));location.assign('/obrigado')}catch{elemento('status').innerHTML='Pedido preparado. <button type="button" id="abrir-whatsapp">Enviar pedido no WhatsApp</button>';elemento('abrir-whatsapp').onclick=()=>window.open(resultado.url,'_blank','noopener,noreferrer')}
