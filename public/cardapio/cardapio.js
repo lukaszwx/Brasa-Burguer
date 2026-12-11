@@ -53,8 +53,10 @@ function aplicarConfiguracao(){
 }
 function verificarHorario(config){if(!config.horarios.length)return true;const partes=new Intl.DateTimeFormat('en-US',{timeZone:config.fusoHorario,weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const pegar=tipo=>partes.find(p=>p.type===tipo)?.value||'';const dia=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(pegar('weekday')),minutos=Number(pegar('hour'))*60+Number(pegar('minute'));const converter=h=>Number(h.slice(0,2))*60+Number(h.slice(3));return config.horarios.some(h=>{const inicio=converter(h.inicio),fim=converter(h.fim);return inicio<fim?h.dia===dia&&minutos>=inicio&&minutos<fim:(h.dia===dia&&minutos>=inicio)||((h.dia+1)%7===dia&&minutos<fim)})}
 function atualizarPagamento(){
- const metodos={pix_manual:'Combinar Pix pelo WhatsApp',cartao_presencial:'Cartão',dinheiro:'Dinheiro'};
- const meios=(catalogo?.configuracao.meiosPagamento||[]).filter(meio=>Object.hasOwn(metodos,meio));
+ const metodos={mercado_pago:'Pagar online',pix_manual:'Combinar Pix pelo WhatsApp',cartao_presencial:'Cartão',dinheiro:'Dinheiro'};
+ const online=catalogo?.pagamentoOnline===true&&!demonstracao;
+ const meios=(catalogo?.configuracao.meiosPagamento||[]).filter(meio=>Object.hasOwn(metodos,meio)&&meio!=='mercado_pago'&&(!online||meio!=='pix_manual'));
+ if(online)meios.unshift('mercado_pago');
  const campo=elemento('payment-method'),anterior=campo.value;
  campo.replaceChildren();
  if(meios.length>1)campo.add(new Option('Selecione',''));
@@ -70,7 +72,7 @@ function atualizarDetalhePagamento(){
  const dinheiro=metodo==='dinheiro';
  elemento('change-wrap').hidden=!dinheiro;
  elemento('change-amount').disabled=!dinheiro;
- elemento('payment-help').textContent=metodo==='pix_manual'?'Combine o Pix com o restaurante no WhatsApp.':metodo==='cartao_presencial'?(entrega?'Pague na maquininha ao receber.':'Pague na maquininha ao retirar.'):'';
+ elemento('payment-help').textContent=metodo==='mercado_pago'?'Pagamento no Mercado Pago · ambiente de teste.':metodo==='pix_manual'?'Combine o Pix com o restaurante no WhatsApp.':metodo==='cartao_presencial'?(entrega?'Pague na maquininha ao receber.':'Pague na maquininha ao retirar.'):'';
 }
 function atualizarRecebimento(){const entrega=elemento('delivery').value==='entrega';elemento('address-wrap').hidden=!entrega;elemento('address').required=entrega;atualizarDetalhePagamento();desenharCarrinho()}
 async function carregarCatalogo(){
@@ -105,6 +107,7 @@ elemento('payment-method').addEventListener('change',atualizarDetalhePagamento);
 elemento('delivery').addEventListener('change',atualizarRecebimento);
 elemento('order').addEventListener('submit',async evento=>{
  evento.preventDefault();if(finalizando||!catalogo||!itens.length||demonstracao)return;
+ try{if(sessionStorage.getItem('brasa-pagamento-online')){location.assign('/pagamento');return}}catch{}
  const resumo=desenharCarrinho();
  const meioPagamento=elemento('payment-method').value;
  const campoTroco=elemento('change-amount');
@@ -119,6 +122,17 @@ elemento('order').addEventListener('submit',async evento=>{
  if(!tentativa||tentativa.assinatura!==assinaturaEnvio)tentativa={assinatura:assinaturaEnvio,chave:crypto.randomUUID()};
  armazenamento.salvar('brasa-tentativa-pedido',tentativa);
  const resposta=await fetch('/api/pedido',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...JSON.parse(corpo),chave:tentativa.chave})});const resultado=await resposta.json();if(!resposta.ok){if(resposta.status===409)await carregarCatalogo();throw new Error(resultado.erro)}
+ if(meioPagamento==='mercado_pago'){
+  const dados={id:resultado.id,acesso:resultado.acesso};
+  try{sessionStorage.setItem('brasa-pagamento-online',JSON.stringify(dados))}
+  catch{throw new Error('Permita o armazenamento desta aba para continuar o pagamento online.')}
+  try{
+   const cobranca=await fetch('/api/pagamento',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...dados,acao:'iniciar'})});
+   const checkout=await cobranca.json();
+   if(cobranca.ok&&checkout.url){location.assign(checkout.url);return}
+  }catch{}
+  location.assign('/pagamento');return;
+ }
  try{localStorage.removeItem('brasa-tentativa-pedido')}catch{}
  window.dispatchEvent(new CustomEvent('brasa-evento',{detail:{nome:'begin_checkout',valor:resumo.total/100}}));
  try{sessionStorage.setItem('brasa-pedido-preparado',JSON.stringify({url:resultado.url,criadoEm:Date.now(),total:resumo.total,quantidade:itens.reduce((soma,item)=>soma+item.quantidade,0)}));location.assign('/obrigado')}catch{elemento('status').innerHTML='Pedido preparado. <button type="button" id="abrir-whatsapp">Enviar pedido no WhatsApp</button>';elemento('abrir-whatsapp').onclick=()=>window.open(resultado.url,'_blank','noopener,noreferrer')}
@@ -134,6 +148,7 @@ for(const tipo of ['pointerover','pointerdown','focusin'])document.addEventListe
 
 function controleQuantidade(tipo,id,quantidade,maxima,desativado=false){return `<div class="controle-ingrediente" data-controle="${id}"><button type="button" data-ajuste="${tipo}" data-id="${id}" data-passo="-1" aria-label="Diminuir quantidade" ${quantidade<=0||desativado?'disabled':''}>${icone('minus')}</button><span aria-live="polite">${quantidade}</span><button type="button" data-ajuste="${tipo}" data-id="${id}" data-passo="1" aria-label="Aumentar quantidade" ${quantidade>=maxima||desativado?'disabled':''}>${icone('plus')}</button></div>`}
 function atualizarControle(alvo,quantidade,maxima,desativado=false){const controle=alvo.closest('[data-controle]');controle.querySelector('span').textContent=quantidade;controle.querySelector('[data-passo="-1"]').disabled=quantidade<=0||desativado;controle.querySelector('[data-passo="1"]').disabled=quantidade>=maxima||desativado}
+try{elemento('payment-resume').hidden=!sessionStorage.getItem('brasa-pagamento-online')}catch{}
 carregarCatalogo();
 
 function irParaCarrinho(){location.assign('/carrinho'+(demonstracao?'?demonstracao=ingredientes':''))}

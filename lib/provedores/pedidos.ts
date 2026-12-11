@@ -1,4 +1,4 @@
-import {referenciaPix,type PagamentoManual} from '../pagamentos';
+import {referenciaPix,type Pagamento} from '../pagamentos';
 import {FieldPath} from 'firebase-admin/firestore';
 import {bancoBrasa} from './firebase';
 import {podeMudarEstado} from '../estados-pedido';
@@ -9,10 +9,10 @@ type EntradaPedido = {
   endereco: string;
   observacao: string;
   recebimento: string;
-  pagamento?: PagamentoManual|null;
+  pagamento?: Pagamento|null;
 };
 
-type Pedido = EntradaPedido & {
+export type Pedido = EntradaPedido & {
   id: string;
   token: string;
   estado: string;
@@ -47,7 +47,10 @@ export async function listarPedidos(antes?: number, ultimo?: string) {
   const resultado = await (antes && ultimo ? consulta.startAfter(antes, ultimo) : consulta).get();
   return resultado.docs.map(doc => {
     const pedido = doc.data() as Pedido;
-    return {...pedido, token: pedido.estado === pedidoEntregue ? pedido.token : null};
+    const pagamento = pedido.pagamento?.fluxo==='online'
+      ? {fluxo:pedido.pagamento.fluxo,meio:pedido.pagamento.meio,estado:pedido.pagamento.estado,trocoParaCentavos:null}
+      : pedido.pagamento;
+    return {...pedido, pagamento, token: pedido.estado === pedidoEntregue ? pedido.token : null};
   });
 }
 
@@ -65,6 +68,9 @@ export async function editarPedido(id: string, estado: string, apagarDados: bool
       return null;
     }
     if (!podeMudarEstado(pedido.estado, estado)) return 'Transição de estado inválida.';
+    if (estado==='preparando' && pedido.pagamento?.fluxo==='online' && pedido.pagamento.estado!=='recebido') {
+      return 'Aguarde a aprovação do pagamento online antes de preparar o pedido.';
+    }
     if (estado===pedidoEntregue && pedido.pagamento && pedido.pagamento.estado!=='recebido') return 'Confirme o recebimento antes de concluir o pedido.';
     transacao.update(documento, {estado});
     return null;

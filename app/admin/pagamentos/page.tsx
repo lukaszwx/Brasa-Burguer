@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {verificarAdministrador} from '../../../lib/autorizacao';
-import {configuracaoMercadoPago} from '../../../lib/provedores/mercado-pago-config';
+import {configuracaoMercadoPago,mercadoPagoTeste} from '../../../lib/provedores/mercado-pago-config';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
@@ -26,8 +26,8 @@ export default async function Pagamentos() {
       <h1>Pagamento online</h1>
       <section className="caixa" aria-label="Mercado Pago">
         <h2>Mercado Pago Checkout Pro</h2>
-        <p><strong>Checkout online desativado</strong></p>
-        <p>Esta tela indica quais dados foram cadastrados na hospedagem. A cobrança e a confirmação automática ainda precisam ser integradas.</p>
+        <p><strong>{mercadoPagoTeste()?'Checkout online em teste':'Checkout online desativado'}</strong></p>
+        <p>Esta tela indica quais dados foram cadastrados na hospedagem. A liberação é exclusiva para o ambiente de teste. Nesta fase, use somente credenciais de teste.</p>
         <dl>
           {itens.map(([nome,estado])=>(
             <div key={nome}>

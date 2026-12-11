@@ -37,3 +37,19 @@ export function rotuloPagamento(meio:MeioManual, recebimento:string) {
   if(meio==='pix_manual') return meiosManuais[meio];
   return (meio==='dinheiro'?'Dinheiro':'Cartão')+(recebimento==='entrega'?' na entrega':' na retirada');
 }
+
+export type EstadoOnline = 'pendente'|'recebido'|'encerrado'|'em_revisao'|'estornado';
+
+export type PagamentoOnline = {
+  fluxo:'online';
+  meio:'mercado_pago';
+  estado:EstadoOnline;
+  trocoParaCentavos:null;
+  acesso:string;
+  conta:string;
+  provedorId?:string;
+  checkoutUrl?:string;
+  atualizadoEm?:number;
+};
+
+export type Pagamento = PagamentoManual|PagamentoOnline;

@@ -73,17 +73,21 @@ Novos adicionais aparecem automaticamente nos hambúrgueres e combos. A lista pe
 A partir da raiz, instale com npm ci. Use npm run build para compilar e node --test tests/*.test.cjs para rodar a suite. O comando npm run lint executa o ESLint.
 
 
-## Preparação do pagamento online
+## Pagamento online em ambiente de teste
 
-O provedor previsto para cobrança online é o Mercado Pago Checkout Pro. Em uma instalação por restaurante, use uma aplicação Mercado Pago pertencente ao próprio estabelecimento. As variáveis do servidor para essa instalação são:
+O Brasa Burger usa o Mercado Pago Checkout Pro via Orders API. O botão fica desativado por padrão e só aparece quando o ambiente é de teste e a configuração está completa. Use uma instância de teste com banco separado.
 
 | Variável | Valor esperado |
 | --- | --- |
-| `MERCADO_PAGO_AMBIENTE` | `teste` durante a validação. `producao` identifica a configuração que será usada para cobranças reais depois da integração. |
-| `MERCADO_PAGO_ACCESS_TOKEN` | Access Token da aplicação e do ambiente correspondente. |
-| `MERCADO_PAGO_SELLER_ID` | ID numérico da conta do restaurante que deve receber. Use o ID da conta, já que o ID da aplicação identifica outro recurso. |
-| `MERCADO_PAGO_WEBHOOK_SECRET` | Segredo de assinatura das notificações da aplicação. Configure o webhook depois de implementar e publicar o endpoint. |
+| `MERCADO_PAGO_ATIVO` | `sim` para apresentar o checkout online nesse ambiente. |
+| `MERCADO_PAGO_AMBIENTE` | `teste`. O módulo aceita apenas orders de teste. |
+| `MERCADO_PAGO_ACCESS_TOKEN` | Access Token de teste da aplicação do restaurante. |
+| `MERCADO_PAGO_SELLER_ID` | ID numérico da conta recebedora de teste. |
+| `MERCADO_PAGO_WEBHOOK_SECRET` | Segredo de assinatura das notificações de teste. |
+| `NEXT_PUBLIC_SITE_URL` | Origem HTTPS pública dessa instância, sem caminho. |
 
-O painel indica a presença dessas variáveis em **Configurações → Formas de pagamento → Configuração do pagamento online**. A tela é restrita a administradores. Suas indicações não validam as chaves no Mercado Pago e não ativam cobranças.
+Nas integrações do Mercado Pago, configure a URL de teste `/api/webhooks/mercado-pago` na origem acima e assine os eventos de Orders do Checkout Pro (`orders_v2`). O webhook deve estar acessível ao provedor. A tela **Admin → Configurações → Formas de pagamento → Configuração do pagamento online** informa se as variáveis estão presentes. A confirmação depende de uma consulta autenticada ao provedor.
 
-Quando o fluxo online for implementado, o servidor deverá gerar a cobrança com o valor do pedido, manter uma referência estável, conferir assinatura e dados do provedor e verificar a conta recebedora antes de atualizar o estado de pagamento. Teste cobranças com credenciais de teste. O checkout público atual continua oferecendo os métodos manuais configurados pelo restaurante.
+O checkout reserva um pedido com o valor calculado no servidor e usa o ID do pedido como chave de idempotência da criação da order. O cliente acompanha o resultado na mesma aba. A confirmação manual fica restrita aos pedidos manuais. A consulta de cobranças existentes pode continuar com a oferta online desativada, desde que as credenciais continuem cadastradas.
+
+Para homologar, teste aprovação, resultado pendente, recusa, reenvio de webhook e devolução no ambiente do provedor. A troca de método em uma cobrança existente e a solicitação de estorno pelo painel ficam fora desta etapa. O painel registra a situação observada e orienta a conferir devoluções no provedor.

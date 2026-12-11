@@ -1,3 +1,4 @@
+import {atualizarPagamentoOnline} from '../../../../lib/provedores/pagamentos-online';
 import {mesmaOrigem, verificarAdministrador} from '../../../../lib/autorizacao';
 import {confirmarRecebimento, editarPedido, listarPedidos} from '../../../../lib/provedores/pedidos';
 
@@ -31,6 +32,8 @@ export async function PATCH(requisicao: Request) {
   try {
     const erro = dados.acao==='confirmar_recebimento'
       ? await confirmarRecebimento(dados.id,operador.uid,dados.valorCentavos,dados.referencia)
+      : dados.acao==='consultar_pagamento_online'
+      ? await atualizarPagamentoOnline(dados.id)
       : await editarPedido(dados.id, typeof dados.estado === 'string' ? dados.estado : '', dados.apagarDados === true);
     return erro ? falha(erro, 400) : Response.json({sucesso:true}, {headers: cabecalhos});
   } catch {
