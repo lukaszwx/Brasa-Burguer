@@ -36,23 +36,23 @@ export default function Formulario() {
   }
 
   return (
-    <form className="formulario brasa-login-form" onSubmit={entrar}>
-      <fieldset disabled={enviando} style={{border:0,padding:0,margin:0,minWidth:0}}>
-        {modo === 'reset' && <p className="muted">Informe o e-mail da conta para recuperar sua senha.</p>}
+    <form className="formulario brasa-login-form" onSubmit={entrar} aria-busy={enviando}>
+      <fieldset disabled={enviando} className="login-campos">
+        {modo === 'reset' && <p className="login-instrucao">Informe o e-mail da conta para recuperar sua senha.</p>}
         <label htmlFor="email-admin">E-mail</label>
         <input id="email-admin" name="email" type="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} value={email} onChange={e => definirEmail(e.target.value)} placeholder="Seu e-mail" />
         {modo === 'senha' && <>
           <label htmlFor="senha-admin">Senha</label>
-          <div style={{position:'relative'}}>
-            <input id="senha-admin" name="senha" type={visivel ? 'text' : 'password'} required autoComplete="current-password" autoCapitalize="none" spellCheck={false} maxLength={256} style={{paddingRight:92,minHeight:48}} placeholder="Sua senha" />
-            <button type="button" aria-controls="senha-admin" aria-pressed={visivel} onClick={() => definirVisivel(!visivel)} style={{position:'absolute',right:4,top:2,bottom:2,minWidth:80,border:0,background:'transparent',color:'#ffae78'}}>{visivel ? 'Ocultar' : 'Exibir'}</button>
+          <div className="login-senha">
+            <input id="senha-admin" name="senha" type={visivel ? 'text' : 'password'} required autoComplete="current-password" autoCapitalize="none" spellCheck={false} maxLength={256} placeholder="Sua senha" />
+            <button className="login-exibir" type="button" aria-controls="senha-admin" aria-pressed={visivel} onClick={() => definirVisivel(!visivel)}>{visivel ? 'Ocultar' : 'Exibir'}</button>
           </div>
-          <button type="button" onClick={() => mudarModo('reset')} style={{background:'transparent',border:0,color:'#ffae78',padding:'12px 0',display:'block',marginLeft:'auto',minHeight:44}}>Esqueci minha senha</button>
+          <button className="login-link" type="button" onClick={() => mudarModo('reset')}>Esqueci minha senha</button>
         </>}
-        <button className="primario" disabled={enviando} style={{minHeight:48}}>{enviando ? 'Aguarde…' : modo === 'reset' ? 'Enviar recuperação' : 'Entrar'}</button>
-        {modo === 'reset' && <button className="secundario" type="button" onClick={() => mudarModo('senha')} style={{minHeight:44}}>Voltar ao login</button>}
+        <button className="primario login-acao" disabled={enviando}>{enviando ? <><span className="admin-spinner" aria-hidden="true" /> Aguarde…</> : modo === 'reset' ? 'Enviar recuperação' : <>Entrar no painel <span aria-hidden="true">→</span></>}</button>
+        {modo === 'reset' && <button className="secundario" type="button" onClick={() => mudarModo('senha')}>Voltar ao login</button>}
       </fieldset>
-      {erro && <p role="alert" style={{color:'#ffb4a4'}}>{erro}</p>}
+      {erro && <p role="alert" className="login-erro">{erro}</p>}
       {mensagem && <p className="mensagem" role="status">{mensagem}</p>}
     </form>
   );

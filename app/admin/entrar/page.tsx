@@ -8,14 +8,17 @@ export const metadata = {
 
 export default function Entrar() {
   return (
-    <main className="acesso" style={{maxWidth:480,margin:'clamp(32px, 9vh, 90px) auto'}}>
-      <a href="/" style={{fontWeight:900,letterSpacing:1,color:'#ff873b',textDecoration:'none'}}>BRASA BURGER</a>
-      <section className="caixa" style={{marginTop:24}}>
-        <h1 style={{margin:'0 0 8px',fontSize:26}}>Administração</h1>
-        <p className="muted">Acesse sua conta para gerenciar o restaurante.</p>
-        <Formulario />
+    <main className="login-admin">
+      <aside className="login-foto" aria-hidden="true" />
+      <section className="login-conteudo">
+        <a className="admin-marca login-marca" href="/"><img src="/favicon.svg" alt="" width="48" height="48"/><span>Brasa Burger<small>Administração</small></span></a>
+        <div className="login-card">
+          <h1>Acessar painel</h1>
+          <p className="muted">Entre com sua conta administrativa.</p>
+          <Formulario />
+        </div>
+        <a className="login-voltar" href="/"><span aria-hidden="true">←</span> Voltar ao cardápio</a>
       </section>
-      <p className="muted"><a href="/">Voltar ao cardápio</a></p>
     </main>
   );
 }

@@ -17,9 +17,8 @@ export default async function Administracao() {
   return (
     <>
       <header className="cabecalho-admin">
-        <a href="/">BRASA BURGER</a>
-        <span>Administração</span>
-        <Sair />
+        <a className="admin-marca" href="/"><img src="/favicon.svg" alt="" width="40" height="40"/><span>Brasa Burger<small>Administração</small></span></a>
+        <div className="admin-header-acoes"><a className="secundario admin-cardapio-link" href="/" target="_blank" rel="noreferrer">Ver cardápio <span aria-hidden="true">↗</span></a><Sair /></div>
       </header>
       <Painel />
     </>

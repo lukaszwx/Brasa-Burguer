@@ -19,5 +19,5 @@ export default function Sair() {
     }
   }
 
-  return <div><button type="button" disabled={saindo} onClick={sair}>Sair</button>{erro && <p role="alert">Tente sair novamente.</p>}</div>;
+  return <div className="admin-sair"><button className="secundario" type="button" disabled={saindo} onClick={sair}>{saindo ? 'Saindo…' : 'Sair'} <span aria-hidden="true">↪</span></button>{erro && <p role="alert">Tente sair novamente.</p>}</div>;
 }
