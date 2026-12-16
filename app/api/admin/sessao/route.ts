@@ -44,16 +44,7 @@ export async function POST(requisicao: Request) {
     const auth = identidadeBrasa();
     const conta = await auth.verifyIdToken(idToken, true);
     if (!papelAdministrativo(conta)) {
-      // Diagnóstico somente depois da autenticação e da validação do token.
-      // Nunca registrar senha, token, UID, e-mail ou valores da configuração.
-      const uidConfigurado = process.env.BRASA_ADMIN_UID?.trim();
-      const emailConfigurado = process.env.BRASA_ADMIN_EMAIL?.trim().toLowerCase();
-      const configurado = Boolean(uidConfigurado && emailConfigurado);
-      const uidConfere = Boolean(uidConfigurado && conta.uid === uidConfigurado);
-      const emailConfere = Boolean(emailConfigurado && conta.email?.toLowerCase() === emailConfigurado);
-      console.info('BRASA_ADMIN_DIAGNOSTICO', JSON.stringify({configurado, uidConfere, emailConfere, emailVerificado: conta.email_verified === true}));
-      const codigo = !configurado ? 'ADM-CFG' : !uidConfere ? 'ADM-UID' : 'ADM-EMAIL';
-      return falha('Conta autenticada, mas sem permissão administrativa (' + codigo + '). UID desta conta: ' + conta.uid, 403);
+      return falha('Conta autenticada, mas sem permissão administrativa.', 403);
     }
     if (!administradorFirebase(conta)) return falha('Verifique seu e-mail no Firebase antes de acessar o painel.', 403);
     if (Date.now() / 1000 - conta.auth_time > 300) return falha('Sessão expirada. Entre novamente.', 401);

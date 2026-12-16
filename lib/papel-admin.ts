@@ -9,9 +9,9 @@ type IdentidadeAdmin = {
 export function papelAdministrativo(conta: IdentidadeAdmin): boolean {
   if (conta.admin === true) return true;
   const uid = process.env.BRASA_ADMIN_UID?.trim();
-  const email = process.env.BRASA_ADMIN_EMAIL?.trim().toLowerCase();
-  // Configuração exclusivamente de servidor. Sem ambos os valores, não há acesso de proprietário.
-  return Boolean(uid && email && conta.uid === uid && conta.email?.toLowerCase() === email);
+  // O UID é a identidade estável atribuída pelo Firebase, não um e-mail editável.
+  // Nunca aceitar um UID recebido diretamente do formulário.
+  return Boolean(uid && conta.uid === uid);
 }
 
 export function administradorFirebase(conta: IdentidadeAdmin): boolean {
