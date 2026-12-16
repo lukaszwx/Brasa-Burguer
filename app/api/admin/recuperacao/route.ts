@@ -1,6 +1,6 @@
 import {NextResponse} from 'next/server';
 import {mesmaOrigem} from '../../../../lib/autorizacao';
-import {identidadeBrasa} from '../../../../lib/provedores/firebase';
+import {identidadeBrasa, papelAdministrativo} from '../../../../lib/provedores/firebase';
 
 const resposta = (dados: object, status = 200) => NextResponse.json(dados, {
   status, headers: {'Cache-Control': 'no-store'},
@@ -26,7 +26,7 @@ export async function POST(requisicao: Request) {
       if (erro.code === 'auth/user-not-found') return null;
       throw erro;
     });
-    if (!conta || conta.disabled || conta.customClaims?.admin !== true) return sucesso();
+    if (!conta || conta.disabled || !papelAdministrativo({uid: conta.uid, email: conta.email, admin: conta.customClaims?.admin})) return sucesso();
     const emulador = !process.env.VERCEL && process.env.FIREBASE_AUTH_EMULATOR_HOST;
     const origem = (emulador ? `http://${emulador}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com');
     const payload = {requestType: 'PASSWORD_RESET', email};

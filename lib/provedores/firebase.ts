@@ -32,6 +32,4 @@ export function identidadeBrasa() {
   return getAuth(firebase());
 }
 
-export function administradorFirebase(conta: {admin?: unknown; email_verified?: boolean}) {
-  return conta.admin === true && conta.email_verified === true;
-}
+export {administradorFirebase, papelAdministrativo} from '../papel-admin';

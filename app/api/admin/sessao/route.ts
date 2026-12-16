@@ -1,6 +1,6 @@
 import {NextResponse} from 'next/server';
 import {mesmaOrigem} from '../../../../lib/autorizacao';
-import {administradorFirebase, cookieAdmin, duracaoSessao, identidadeBrasa} from '../../../../lib/provedores/firebase';
+import {administradorFirebase, cookieAdmin, duracaoSessao, identidadeBrasa, papelAdministrativo} from '../../../../lib/provedores/firebase';
 
 function falha(mensagem: string, status: number) {
   return NextResponse.json({erro: mensagem}, {status, headers: {'Cache-Control': 'no-store'}});
@@ -43,7 +43,7 @@ export async function POST(requisicao: Request) {
     if (!idToken) return falha('Credenciais inválidas.', 401);
     const auth = identidadeBrasa();
     const conta = await auth.verifyIdToken(idToken, true);
-    if (conta.admin !== true) return falha('Conta autenticada, mas sem permissão administrativa.', 403);
+    if (!papelAdministrativo(conta)) return falha('Conta autenticada, mas sem permissão administrativa.', 403);
     if (!administradorFirebase(conta)) return falha('Verifique seu e-mail no Firebase antes de acessar o painel.', 403);
     if (Date.now() / 1000 - conta.auth_time > 300) return falha('Sessão expirada. Entre novamente.', 401);
 
