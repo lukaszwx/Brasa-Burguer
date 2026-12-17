@@ -1,3 +1,5 @@
+import {auditarAdmin} from '../../../../lib/seguranca';
+import {lerJsonLimitado,respostaErroCorpo} from '../../../../lib/seguranca-core';
 import {mesmaOrigem,verificarAdministrador} from '../../../../lib/autorizacao';
 import {listarAvaliacoes,moderarAvaliacao} from '../../../../lib/provedores/avaliacoes';
 
@@ -23,13 +25,17 @@ export async function GET(requisicao:Request) {
 }
 
 export async function PATCH(requisicao:Request) {
-  if (!mesmaOrigem(requisicao) || !await verificarAdministrador()) return falha('Acesso restrito.',403);
-  const dados = await requisicao.json().catch(()=>null) as Record<string,unknown>|null;
+  const admin=mesmaOrigem(requisicao)?await verificarAdministrador():null;
+  if (!admin) return falha('Acesso restrito.',403);
+  let dados:Record<string,unknown>;
+  try {dados=await lerJsonLimitado(requisicao,8192) as Record<string,unknown>;}
+  catch(erro){return respostaErroCorpo(erro)??falha('Dados inválidos.',400);}
   if (!dados || typeof dados.id!=='string' || !idValido.test(dados.id) || typeof dados.estado!=='string' || !['pendente','publicada','oculta'].includes(dados.estado) ||
       typeof dados.resposta!=='string' || dados.resposta.length>1000) return falha('Dados inválidos.',400);
   if (dados.estado==='oculta' && (typeof dados.motivo!=='string' || !motivos.includes(dados.motivo))) return falha('Informe um motivo de moderação.',400);
   try {
     await moderarAvaliacao(dados.id,{estado:dados.estado,motivo:dados.estado==='oculta'?String(dados.motivo):'',resposta:dados.resposta.trim()});
+    await auditarAdmin(admin.uid,'avaliacao.moderar',dados.id);
     return Response.json({sucesso:true},{headers});
   } catch {
     return falha('Não foi possível atualizar a avaliação.',503);

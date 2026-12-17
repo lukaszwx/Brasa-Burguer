@@ -1,3 +1,5 @@
+import {limitarRequisicao} from '../../../../lib/seguranca';
+import {lerFormularioLimitado,respostaErroCorpo} from '../../../../lib/seguranca-core';
 import {NextResponse} from 'next/server';
 import {mesmaOrigem} from '../../../../lib/autorizacao';
 import {identidadeBrasa, papelAdministrativo} from '../../../../lib/provedores/firebase';
@@ -8,12 +10,12 @@ const resposta = (dados: object, status = 200) => NextResponse.json(dados, {
 
 export async function POST(requisicao: Request) {
   if (!mesmaOrigem(requisicao)) return resposta({erro: 'Acesso restrito.'}, 403);
-  if (Number(requisicao.headers.get('content-length')) > 4096) return resposta({erro: 'Solicitação inválida.'}, 400);
+  const bloqueio=await limitarRequisicao(requisicao,'recuperacao');if(bloqueio)return bloqueio;
   const chave = process.env.FIREBASE_WEB_API_KEY;
   if (!chave) return resposta({erro: 'Recuperação indisponível.'}, 503);
   const sucesso = () => resposta({sucesso: true});
   try {
-    const dados = await requisicao.formData();
+    const dados = await lerFormularioLimitado(requisicao,4096);
     const endereco = dados.get('email');
     const email = typeof endereco === 'string' ? endereco.trim() : '';
     if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -39,7 +41,8 @@ export async function POST(requisicao: Request) {
       console.warn('Brasa: falha no envio de recuperação', envio.status);
     }
     return sucesso();
-  } catch {
+  } catch (erro) {
+    const falha=respostaErroCorpo(erro);if(falha)return falha;
     return resposta({erro: 'Não foi possível concluir a solicitação. Tente novamente mais tarde.'}, 503);
   }
 }

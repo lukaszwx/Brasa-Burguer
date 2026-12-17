@@ -72,3 +72,7 @@ Novos adicionais aparecem automaticamente nos hambúrgueres e combos. A lista pe
 
 A partir da raiz, instale com npm ci. Use npm run build para compilar e node --test tests/*.test.cjs para rodar a suite. O comando npm run lint executa o ESLint.
 
+
+## Segurança
+
+Consulte [SECURITY.md](SECURITY.md) para controles, testes, limites, monitoramento, TTL e configuração de backups.

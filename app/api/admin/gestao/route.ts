@@ -1,3 +1,5 @@
+import {auditarAdmin} from '../../../../lib/seguranca';
+import {lerJsonLimitado,respostaErroCorpo} from '../../../../lib/seguranca-core';
 import {validarAdicionalCadastrado} from '../../../../lib/adicional-cadastrado';
 import {imagensIngredientes} from '../../../../lib/imagens-ingredientes';
 import type {Ingrediente} from '../../../../lib/tipos';
@@ -25,12 +27,14 @@ function validarIngrediente(ingrediente:Ingrediente, produtoId:string) {
 }
 
 export async function POST(requisicao:Request) {
-  if (!mesmaOrigem(requisicao) || !await verificarAdministrador()) return Response.json({erro:'Acesso restrito.'},{status:403});
+  const admin=mesmaOrigem(requisicao)?await verificarAdministrador():null;
+  if (!admin) return Response.json({erro:'Acesso restrito.'},{status:403});
   try {
-    const dados = await requisicao.json() as Record<string,unknown>;
+    const dados = await lerJsonLimitado(requisicao,256*1024) as Record<string,unknown>;
     const {banco, adicionais, disponibilidade, configuracao, grupos, produtos} = colecoesCatalogo();
+    let alvo:string|undefined;
     if (dados.tipo === 'adicional-cadastrado') {
-      const adicional = validarAdicionalCadastrado(dados.adicional as Record<string,unknown>);
+      const adicional = validarAdicionalCadastrado(dados.adicional as Record<string,unknown>);alvo=adicional.id;
       if (!await imagemExiste(adicional.imagem.split('/').pop()!)) throw new Error('Imagem não encontrada. Envie novamente.');
       await banco.runTransaction(async transacao => {
         const atuais = (await transacao.get(adicionais)).data() || {};
@@ -44,12 +48,12 @@ export async function POST(requisicao:Request) {
       });
     } else if (dados.tipo === 'disponibilidade-adicional') {
       if (typeof dados.slug !== 'string' || !slugs.includes(dados.slug) || typeof dados.disponivel !== 'boolean') throw new Error('Adicional inválido.');
-      await disponibilidade.set({[dados.slug]:dados.disponivel},{merge:true});
+      alvo=dados.slug;await disponibilidade.set({[dados.slug]:dados.disponivel},{merge:true});
     } else if (dados.tipo === 'configuracao') {
-      await configuracao.set(validarConfiguracao(dados.configuracao));
+      alvo='negocio';await configuracao.set(validarConfiguracao(dados.configuracao));
     } else if (dados.tipo === 'grupo') {
       const grupo = validarGrupo(dados.grupo);
-      if (!identificador(grupo.id)) throw new Error('Identificador inválido.');
+      if (!identificador(grupo.id)) throw new Error('Identificador inválido.');alvo=grupo.id;
       const opcoes = grupo.opcoes.map(({id,nome,precoCentavos,limite,disponivel}) =>
         ({id,nome:nome.trim(),precoCentavos,limite,disponivel,grupoId:grupo.id}));
       const ids = new Set(opcoes.map(opcao=>opcao.id));
@@ -67,7 +71,7 @@ export async function POST(requisicao:Request) {
       if (!identificador(id) || !Array.isArray(ingredientes) || ingredientes.length > 150 ||
           !Array.isArray(referencias) || referencias.length > 20 || new Set(referencias).size !== referencias.length ||
           !referencias.every(identificador)) throw new Error('Personalização inválida.');
-      const validados = ingredientes.map(ingrediente=>validarIngrediente(ingrediente,id));
+      alvo=id;const validados = ingredientes.map(ingrediente=>validarIngrediente(ingrediente,id));
       if (new Set(validados.map(item=>item.id)).size!==validados.length) throw new Error('Ingrediente repetido.');
       await banco.runTransaction(async transacao=>{
         const [produto,...vinculos] = await transacao.getAll(produtos.doc(id),...referencias.map(grupo=>grupos.doc(grupo)));
@@ -76,16 +80,19 @@ export async function POST(requisicao:Request) {
         transacao.update(produto.ref,{ingredientes:validados,grupos:referencias});
       });
     } else throw new Error('Operação inválida.');
+    await auditarAdmin(admin.uid,'gestao.'+String(dados.tipo),alvo);
     return Response.json({sucesso:true});
   } catch (erro) {
+    const resposta=respostaErroCorpo(erro);if(resposta)return resposta;
     return Response.json({erro:erro instanceof Error && erro.constructor === Error ? erro.message : 'Falha ao salvar.'},{status:400});
   }
 }
 
 export async function DELETE(requisicao:Request) {
-  if (!mesmaOrigem(requisicao) || !await verificarAdministrador()) return Response.json({erro:'Acesso restrito.'},{status:403});
+  const admin=mesmaOrigem(requisicao)?await verificarAdministrador():null;
+  if (!admin) return Response.json({erro:'Acesso restrito.'},{status:403});
   try {
-    const {id} = await requisicao.json() as {id:unknown};
+    const {id} = await lerJsonLimitado(requisicao,4096) as {id:unknown};
     if (!identificador(id)) throw new Error('Grupo inválido.');
     const {banco,grupos,produtos} = colecoesCatalogo();
     await banco.runTransaction(async transacao => {
@@ -93,8 +100,10 @@ export async function DELETE(requisicao:Request) {
       if (!referencias.empty) throw new Error('Desvincule o grupo dos produtos antes de excluir.');
       transacao.delete(grupos.doc(id));
     });
+    await auditarAdmin(admin.uid,'gestao.excluir_grupo',id);
     return Response.json({sucesso:true});
   } catch (erro) {
+    const resposta=respostaErroCorpo(erro);if(resposta)return resposta;
     return Response.json({erro:erro instanceof Error && erro.constructor === Error ? erro.message : 'Falha ao excluir.'},{status:400});
   }
 }

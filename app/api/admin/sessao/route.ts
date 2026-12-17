@@ -1,5 +1,7 @@
+import {auditarAdmin,limitarRequisicao,eventoSeguranca} from '../../../../lib/seguranca';
+import {lerFormularioLimitado,respostaErroCorpo} from '../../../../lib/seguranca-core';
 import {NextResponse} from 'next/server';
-import {mesmaOrigem} from '../../../../lib/autorizacao';
+import {mesmaOrigem,verificarAdministrador} from '../../../../lib/autorizacao';
 import {administradorFirebase, cookieAdmin, duracaoSessao, identidadeBrasa, papelAdministrativo} from '../../../../lib/provedores/firebase';
 
 function falha(mensagem: string, status: number) {
@@ -8,12 +10,12 @@ function falha(mensagem: string, status: number) {
 
 export async function POST(requisicao: Request) {
   if (!mesmaOrigem(requisicao)) return falha('Acesso restrito.', 403);
-  if (Number(requisicao.headers.get('content-length')) > 8192) return falha('Credenciais inválidas.', 400);
+  const bloqueio=await limitarRequisicao(requisicao,'login');if(bloqueio)return bloqueio;
   const chave = process.env.FIREBASE_WEB_API_KEY;
   if (!chave) return falha('Login indisponível.', 503);
 
   try {
-    const formulario = await requisicao.formData();
+    const formulario = await lerFormularioLimitado(requisicao,8192);
     const endereco = formulario.get('email');
     const email = typeof endereco === 'string' ? endereco.trim() : '';
     const password = formulario.get('senha');
@@ -38,6 +40,7 @@ export async function POST(requisicao: Request) {
       if (error?.message === 'OPERATION_NOT_ALLOWED' || error?.message === 'API_KEY_INVALID' || login.status >= 500) {
         return falha('Método de acesso indisponível. Consulte a configuração do Firebase.', 503);
       }
+      eventoSeguranca('login_recusado','login',401);
       return falha('E-mail ou senha inválidos. Confira os dados ou redefina a senha.', 401);
     }
     if (!idToken) return falha('Credenciais inválidas.', 401);
@@ -58,8 +61,10 @@ export async function POST(requisicao: Request) {
       path: '/',
       maxAge: duracaoSessao,
     });
+    await auditarAdmin(conta.uid,'sessao.entrar');
     return resposta;
-  } catch {
+  } catch (erro) {
+    const resposta=respostaErroCorpo(erro);if(resposta)return resposta;
     return falha('Login indisponível.', 503);
   }
 }
@@ -67,6 +72,8 @@ export async function POST(requisicao: Request) {
 export async function DELETE(requisicao: Request) {
   if (!mesmaOrigem(requisicao)) return falha('Acesso restrito.', 403);
   const resposta = NextResponse.json({sucesso: true}, {headers: {'Cache-Control': 'no-store'}});
+  const conta=await verificarAdministrador();
+  if(conta)await auditarAdmin(conta.uid,'sessao.sair');
   resposta.cookies.delete(cookieAdmin);
   return resposta;
 }

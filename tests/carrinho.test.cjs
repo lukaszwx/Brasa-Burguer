@@ -19,3 +19,11 @@ const miniatura=vm.runInContext(`imagemIngrediente({nome:'Alface',imagem:'/carda
 assert(vm.runInContext(`imagemIngrediente({nome:'Alface',imagem:'/cardapio/ingredientes/alface-v1-192.webp'},8)`,contexto).includes('loading="lazy"'));
 assert.equal(vm.runInContext(`miniaturaOtimizada('/api/imagens/ingrediente-do-cliente.png')`,contexto),null);
 console.log('OK: arquivos legados usam miniaturas WebP responsivas; imagens próprias mantidas.');
+
+// O catálogo também pode conter dados legados/importados: escapar atributos e restringir URLs.
+vm.runInContext(`catalogo.produtos[0].id='p" onerror="alert(1)';catalogo.produtos[0].imagem='javascript:alert(1)';desenharProdutos()`,contexto);
+assert(elementos.products.innerHTML.includes('p&quot; onerror=&quot;alert(1)'));
+assert(!elementos.products.innerHTML.includes('src="javascript:'));
+assert(!elementos.products.innerHTML.includes('data-produto="p" onerror='));
+assert(vm.runInContext(`controleQuantidade('opcao','x" onclick="alert(1)','<img src=x onerror=alert(1)>',1)`,contexto).includes('&lt;img'));
+console.log('OK: atributos HTML, quantidades e URLs não confiáveis escapados/restritos.');

@@ -1,3 +1,4 @@
+import {eventoSeguranca} from './seguranca';
 import {cookies} from 'next/headers';
 import {administradorFirebase, cookieAdmin, identidadeBrasa} from './provedores/firebase';
 
@@ -8,6 +9,7 @@ export async function verificarAdministrador() {
     const conta = await identidadeBrasa().verifySessionCookie(sessao, true);
     return administradorFirebase(conta) ? conta : null;
   } catch {
+    eventoSeguranca('sessao_invalida','admin',403);
     return null;
   }
 }

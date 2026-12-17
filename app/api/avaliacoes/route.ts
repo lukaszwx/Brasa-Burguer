@@ -1,3 +1,5 @@
+import {limitarRequisicao} from '../../../lib/seguranca';
+import {lerJsonLimitado,respostaErroCorpo} from '../../../lib/seguranca-core';
 import {mesmaOrigem} from '../../../lib/autorizacao';
 import {validarAvaliacao} from '../../../lib/estados-pedido';
 import {avaliacoesPublicas,enviarAvaliacao} from '../../../lib/provedores/avaliacoes';
@@ -14,7 +16,10 @@ export async function GET() {
 
 export async function POST(requisicao:Request) {
   if (!mesmaOrigem(requisicao)) return Response.json({erro:'Origem não permitida.'},{status:403,headers});
-  const dados = await requisicao.json().catch(()=>null) as Record<string,unknown>|null;
+  const bloqueio=await limitarRequisicao(requisicao,'avaliacao');if(bloqueio)return bloqueio;
+  let dados:Record<string,unknown>;
+  try {dados=await lerJsonLimitado(requisicao, 16*1024) as Record<string,unknown>;}
+  catch(erro){return respostaErroCorpo(erro)??Response.json({erro:'Dados inválidos.'},{status:400,headers});}
   if (!dados || typeof dados.token !== 'string' || !/^[a-f0-9]{64}$/.test(dados.token)) {
     return Response.json({erro:'Link de avaliação inválido.'},{status:400,headers});
   }

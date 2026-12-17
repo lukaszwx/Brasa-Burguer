@@ -1,3 +1,5 @@
+import {auditarAdmin} from '../../../../lib/seguranca';
+import {lerJsonLimitado,respostaErroCorpo} from '../../../../lib/seguranca-core';
 import {catalogoExemplo} from '../../../../lib/exemplo';
 import {colecoesCatalogo} from '../../../../lib/provedores/catalogo';
 import {verificarAdministrador,mesmaOrigem} from '../../../../lib/autorizacao';
@@ -5,9 +7,9 @@ import {carregarCatalogo,validarProduto} from '../../../../lib/catalogo';
 export async function GET(){if(!await verificarAdministrador())return Response.json({erro:'Acesso restrito.'},{status:403});return Response.json(await carregarCatalogo(true),{headers:{'Cache-Control':'no-store'}})}
 export async function POST(requisicao:Request){
  if(!mesmaOrigem(requisicao))return Response.json({erro:'Origem não permitida.'},{status:403});
- if(!await verificarAdministrador())return Response.json({erro:'Acesso restrito.'},{status:403});
+ const admin=await verificarAdministrador();if(!admin)return Response.json({erro:'Acesso restrito.'},{status:403});
  try{
- const dados=await requisicao.json() as Record<string,unknown>;const id=typeof dados.id==='string'?dados.id:crypto.randomUUID();if(!/^[a-zA-Z0-9-]{1,80}$/.test(id))throw new Error('Identificador inválido.');
+ const dados=await lerJsonLimitado(requisicao,32*1024) as Record<string,unknown>;const id=typeof dados.id==='string'?dados.id:crypto.randomUUID();if(!/^[a-zA-Z0-9-]{1,80}$/.test(id))throw new Error('Identificador inválido.');
  const {banco,categorias,produtos}=colecoesCatalogo();
  if(dados.tipo==='exemplo'){
  const listaCategorias=['Burgers','Combos','Porções','Bebidas'];
@@ -35,12 +37,13 @@ export async function POST(requisicao:Request){
  transacao.set(produtos.doc(id),{id,...produto},{merge:true});
  });
  }else throw new Error('Operação inválida.');
+ await auditarAdmin(admin.uid,'catalogo.'+String(dados.tipo),dados.tipo==='exemplo'?undefined:id);
  return Response.json({id});
- }catch(erro){return Response.json({erro:erro instanceof Error?erro.message:'Dados inválidos.'},{status:400})}
+ }catch(erro){const resposta=respostaErroCorpo(erro);if(resposta)return resposta;return Response.json({erro:erro instanceof Error && erro.constructor===Error && !('code' in erro)?erro.message:'Dados inválidos.'},{status:400})}
 }
 export async function DELETE(requisicao:Request){
- if(!mesmaOrigem(requisicao)||!await verificarAdministrador())return Response.json({erro:'Acesso restrito.'},{status:403});
- try{const {id,tipo}=await requisicao.json() as {id:unknown;tipo:string};if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(id)||!['categoria','produto'].includes(tipo))throw new Error('Operação inválida.');
+ const admin=mesmaOrigem(requisicao)?await verificarAdministrador():null;if(!admin)return Response.json({erro:'Acesso restrito.'},{status:403});
+ try{const {id,tipo}=await lerJsonLimitado(requisicao,4096) as {id:unknown;tipo:string};if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(id)||!['categoria','produto'].includes(tipo))throw new Error('Operação inválida.');
  const {banco,categorias,produtos}=colecoesCatalogo();
  if(tipo==='produto')await produtos.doc(id).delete();
  else await banco.runTransaction(async transacao=>{
@@ -48,6 +51,7 @@ export async function DELETE(requisicao:Request){
  if(!vinculados.empty)throw new Error('Mova ou exclua os produtos desta categoria antes.');
  transacao.delete(categorias.doc(id));
  });
+ await auditarAdmin(admin.uid,'catalogo.excluir_'+tipo,id);
  return Response.json({sucesso:true});
- }catch(erro){return Response.json({erro:erro instanceof Error?erro.message:'Falha ao excluir.'},{status:400})}
+ }catch(erro){const resposta=respostaErroCorpo(erro);if(resposta)return resposta;return Response.json({erro:erro instanceof Error && erro.constructor===Error && !('code' in erro)?erro.message:'Falha ao excluir.'},{status:400})}
 }
