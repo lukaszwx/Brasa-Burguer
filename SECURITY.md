@@ -1,3 +1,7 @@
+# Nota do laboratório
+
+Este documento descreve a versão comercial. **Não execute instruções de publicação, backup, Firebase real ou Vercel nesta branch.** Para o ambiente isolado, utilize somente o README e `npm run laboratorio`.
+
 # Segurança operacional — Brasa Burger
 
 ## Controles aplicados no servidor

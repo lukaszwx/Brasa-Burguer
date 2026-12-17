@@ -1,3 +1,4 @@
+import {numeroLaboratorio} from '../laboratorio';
 import {bancoBrasa} from './firebase';
 import {configuracaoPadrao, type AdicionalCadastrado, type Categoria, type Configuracao, type Grupo, type Ingrediente, type Produto} from '../tipos';
 import {completarAdicionais} from '../adicionais-hamburguer';
@@ -17,10 +18,14 @@ export function colecoesCatalogo() {
   };
 }
 
+function configLocal(config:Partial<Configuracao>):Configuracao {
+  return {...configuracaoPadrao,...config,whatsapp:numeroLaboratorio,googleAnalyticsId:'',indexacaoAtiva:false};
+}
+
 export async function carregarConfiguracao() {
-  if (!process.env.FIREBASE_PROJECT_ID) return {...configuracaoPadrao};
+  if (!process.env.FIREBASE_PROJECT_ID) return configLocal({});
   const config = await colecoesCatalogo().configuracao.get();
-  return {...configuracaoPadrao, ...config.data()} as Configuracao;
+  return configLocal(config.data()||{});
 }
 
 export async function carregarCatalogo(administrativo = false) {
@@ -45,7 +50,7 @@ export async function carregarCatalogo(administrativo = false) {
     produtos: registros.map(({id,nome,descricao,precoCentavos,imagem,categoriaId,disponibilidade,destaque}) =>
       ({id,nome,descricao,precoCentavos,imagem,categoriaId,disponibilidade,destaque})),
     grupos: grupo.docs.map(doc => doc.data() as Grupo),
-    configuracao: {...configuracaoPadrao, ...config.data()},
+    configuracao: configLocal(config.data()||{}),
     adicionaisCadastrados: Object.values(extra.data() || {}) as AdicionalCadastrado[],
     disponibilidadeAdicionais: estoque.data() || {},
     ingredientes: registros.flatMap(produto => produto.ingredientes || []),

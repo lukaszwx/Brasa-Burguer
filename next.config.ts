@@ -1,5 +1,7 @@
 import type {NextConfig} from 'next';
 
+if (process.env.VERCEL) throw new Error('A branch laboratorio-seguranca é exclusiva do ambiente local. Deploy bloqueado.');
+
 const csp = [
   "default-src 'self'",
   // O Next.js ainda hidrata com scripts inline; bloquear handlers HTML e origens não autorizadas.

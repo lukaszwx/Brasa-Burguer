@@ -23,8 +23,7 @@ export async function POST(requisicao: Request) {
       return falha('Credenciais inválidas.', 401);
     }
 
-    const emulador = !process.env.VERCEL && process.env.FIREBASE_AUTH_EMULATOR_HOST;
-    const origem = emulador ? `http://${emulador}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com';
+    const origem = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com';
     const login = await fetch(origem + '/v1/accounts:signInWithPassword?' + new URLSearchParams({key: chave}), {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
@@ -56,7 +55,7 @@ export async function POST(requisicao: Request) {
     const resposta = NextResponse.json({sucesso: true}, {headers: {'Cache-Control': 'no-store'}});
     resposta.cookies.set(cookieAdmin, sessao, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production' && !emulador,
+      secure: false, // localhost HTTP no laboratório; nunca publicar.
       sameSite: 'strict',
       path: '/',
       maxAge: duracaoSessao,

@@ -1,39 +1,32 @@
+// Adaptador local do laboratório: nenhuma chave ou chamada ao Cloudinary real.
 import 'server-only';
-import {v2 as cloudinary} from 'cloudinary';
+import {mkdir, readFile, writeFile, stat} from 'node:fs/promises';
+import {join} from 'node:path';
+import {assertAmbienteLaboratorio} from '../laboratorio';
 
-const chaveValida = /^([a-f0-9-]{36})\.(jpg|png|webp)$/;
-
-export function urlImagem(chave: string) {
-  const nome = process.env.CLOUDINARY_CLOUD_NAME;
-  if (!nome || !/^[a-z0-9_-]+$/i.test(nome) || !chaveValida.test(chave)) return null;
-  return `https://res.cloudinary.com/${nome}/image/upload/brasa-burger/${chave}`;
+const chaveValida = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(jpg|png|webp)$/;
+function caminho(chave: string) {
+  assertAmbienteLaboratorio();
+  return chaveValida.test(chave) ? join(process.cwd(), '.brasa-lab', 'imagens', chave) : null;
 }
-
+export function urlImagem(chave: string) {return caminho(chave) ? '/api/imagens/' + chave : null;}
 export async function salvarImagem(chave: string, bytes: Uint8Array) {
-  const url = urlImagem(chave);
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
-  if (!url || !apiKey || !apiSecret) throw new Error('Armazenamento indisponível.');
-  const [, id, formato] = chaveValida.exec(chave)!;
-  await new Promise<void>((resolve, reject) => {
-    cloudinary.uploader.upload_stream({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: apiKey,
-      api_secret: apiSecret,
-      resource_type: 'image',
-      public_id: 'brasa-burger/' + id,
-      format: formato,
-      overwrite: false,
-    }, (erro, resultado) => {
-      if (erro || !resultado) reject(new Error('Falha no upload.'));
-      else resolve();
-    }).end(Buffer.from(bytes));
-  });
+  const arquivo = caminho(chave);
+  if (!arquivo || bytes.byteLength > 4*1024*1024) throw new Error('Imagem inválida.');
+  await mkdir(join(process.cwd(), '.brasa-lab', 'imagens'), {recursive:true});
+  await writeFile(arquivo, bytes, {flag:'wx'});
 }
-
 export async function imagemExiste(chave: string) {
-  const url = urlImagem(chave);
-  if (!url) return false;
-  const resposta = await fetch(url, {method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(8000)});
-  return resposta.ok;
+  const arquivo = caminho(chave);
+  if (!arquivo) return false;
+  try {return (await stat(arquivo)).isFile();} catch {return false;}
+}
+export async function lerImagemLocal(chave: string) {
+  const arquivo = caminho(chave);
+  if (!arquivo) return null;
+  try {
+    const bytes = await readFile(arquivo);
+    const tipo = chave.endsWith('.webp') ? 'image/webp' : chave.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    return {bytes:new Uint8Array(bytes),tipo};
+  } catch {return null;}
 }

@@ -29,8 +29,7 @@ export async function POST(requisicao: Request) {
       throw erro;
     });
     if (!conta || conta.disabled || !papelAdministrativo({uid: conta.uid, email: conta.email, admin: conta.customClaims?.admin})) return sucesso();
-    const emulador = !process.env.VERCEL && process.env.FIREBASE_AUTH_EMULATOR_HOST;
-    const origem = (emulador ? `http://${emulador}/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com');
+    const origem = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com';
     const payload = {requestType: 'PASSWORD_RESET', email};
     const envio = await fetch(origem + '/v1/accounts:sendOobCode?' + new URLSearchParams({key: chave}), {
       method: 'POST', headers: {'Content-Type': 'application/json'},

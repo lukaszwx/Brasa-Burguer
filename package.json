@@ -12,7 +12,9 @@
     "start": "next start",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
-    "build:vercel": "next build"
+    "build:vercel": "next build",
+    "laboratorio": "node scripts/lab-start.mjs",
+    "laboratorio:producao": "node scripts/lab-start.mjs --producao"
   },
   "dependencies": {
     "cloudinary": "2.11.0",

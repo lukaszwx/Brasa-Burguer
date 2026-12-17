@@ -1,8 +1,7 @@
-import {urlImagem} from '../../../../lib/provedores/cloudinary';
-
+import {lerImagemLocal} from '../../../../lib/provedores/cloudinary';
 export async function GET(requisicao: Request) {
   const chave = new URL(requisicao.url).pathname.split('/').pop() || '';
-  const url = urlImagem(chave);
-  if (!url) return new Response(null, {status: 404});
-  return new Response(null, {status: 302, headers: {Location: url, 'Cache-Control': 'public,max-age=3600'}});
+  const imagem = await lerImagemLocal(chave).catch(()=>null);
+  if (!imagem) return new Response(null, {status:404});
+  return new Response(imagem.bytes, {headers:{'Content-Type':imagem.tipo,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 }

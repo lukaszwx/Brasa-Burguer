@@ -1,3 +1,4 @@
+import {urlWhatsAppLaboratorio} from '../../../lib/laboratorio';
 import {limitarRequisicao} from '../../../lib/seguranca';
 import {lerJsonLimitado,respostaErroCorpo} from '../../../lib/seguranca-core';
 import {registrarPedido} from '../../../lib/provedores/pedidos';
@@ -30,6 +31,6 @@ export async function POST(requisicao:Request){
  if(!registrado||registrado.resumo!==resumo||registrado.nome!==nome||registrado.endereco!==endereco||registrado.observacao!==observacao||registrado.recebimento!==dados.recebimento)return Response.json({erro:'O pedido mudou. Atualize a página e finalize novamente.'},{status:409});
  const mensagem=[`Pedido #${registrado.id.slice(0,8)}`,
 `Olá, ${config.nome}! Quero fazer um pedido:`,'',...pedido.linhas.flatMap(linha=>[`${linha.quantidade}x ${linha.nome} (${dinheiro(linha.precoTotal)})`,...linha.removidos.map(nome=>`  Sem ${nome}`),...linha.ingredientesReduzidos.map(i=>`  ${i.quantidade}x ${i.nome}`),...linha.adicionais.map(a=>`  + ${a.quantidade}x ${a.nome} (${dinheiro(a.precoCentavos*a.quantidade)} por unidade)`),...(linha.observacao?[`  Observação: ${linha.observacao}`]:[])]),'',`Subtotal: ${dinheiro(pedido.subtotal)}`,`Entrega: ${dinheiro(pedido.taxa)}`,`Total: ${dinheiro(pedido.total)}`,`Nome: ${dados.nome.trim()}`,`Recebimento: ${dados.recebimento==='entrega'?'Entrega':'Retirada'}`,...(dados.recebimento==='entrega'?[`Endereço: ${dados.endereco.trim()}`]:[]),...(dados.observacao?[`Observações: ${dados.observacao.trim()}`]:[]),'','Aguardo confirmação de disponibilidade e pagamento.'].join('\n');
- return Response.json({url:'https://wa.me/'+config.whatsapp+'?text='+encodeURIComponent(mensagem),pedido,id:registrado.id},{headers:{'Cache-Control':'no-store'}});
+ return Response.json({url:urlWhatsAppLaboratorio(mensagem),pedido,id:registrado.id},{headers:{'Cache-Control':'no-store'}});
  }catch(erro){const resposta=respostaErroCorpo(erro);if(resposta)return resposta;return Response.json({erro:erro instanceof Error&&erro.name==='Error'?erro.message:'Não foi possível preparar o pedido.'},{status:erro instanceof Error&&/indisponível|esgotado/i.test(erro.message)?409:400})}
 }
