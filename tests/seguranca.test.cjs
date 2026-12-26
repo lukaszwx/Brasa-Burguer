@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {avaliarLimites, lerJsonLimitado, lerFormularioLimitado, ErroCorpo} = require('../lib/seguranca-core.ts');
+const {isIP} = require('node:net');
+const {avaliarLimites, extrairOrigemCliente, lerJsonLimitado, lerFormularioLimitado, ErroCorpo} = require('../lib/seguranca-core.ts');
 const req = (body, tipo='application/json', extras={}) => new Request('https://brasa.example/teste',{method:'POST',body,headers:{'Content-Type':tipo,...extras}});
 
 test('limite curto bloqueia a 13ª tentativa, mantém contador e libera a janela seguinte',()=>{
@@ -46,3 +47,14 @@ test('formulário de login continua funcionando e respeita limites',async()=>{
   const recebido=await lerFormularioLimitado(r,8192);assert.equal(recebido.get('email'),'teste@example.test');
   await assert.rejects(()=>lerFormularioLimitado(req('a='.concat('x'.repeat(100)),'application/x-www-form-urlencoded'),32),e=>e.status===413);
 });
+
+test('extrai origem confiável de x-real-ip ou do último IP válido em x-forwarded-for',()=>{
+  assert.equal(extrairOrigemCliente(new Headers({'x-real-ip':'203.0.113.10','x-forwarded-for':'198.51.100.1, 203.0.113.99'}),isIP),'203.0.113.10');
+  assert.equal(extrairOrigemCliente(new Headers({'x-forwarded-for':'203.0.113.20'}),isIP),'203.0.113.20');
+  assert.equal(extrairOrigemCliente(new Headers({'x-forwarded-for':'2001:db8::1'}),isIP),'2001:db8::1');
+  assert.equal(extrairOrigemCliente(new Headers({'x-forwarded-for':'198.51.100.1, 203.0.113.30'}),isIP),'203.0.113.30');
+  assert.equal(extrairOrigemCliente(new Headers({'x-real-ip':'invalido','x-forwarded-for':'198.51.100.1, 203.0.113.40 '}),isIP),'203.0.113.40');
+  assert.equal(extrairOrigemCliente(new Headers({'x-forwarded-for':'198.51.100.1, invalido'}),isIP),'origem-desconhecida');
+  assert.equal(extrairOrigemCliente(new Headers(),isIP),'origem-desconhecida');
+});
+

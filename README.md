@@ -13,10 +13,11 @@ O site usa Next.js, Cloud Firestore, Firebase Auth e Cloudinary. O Firestore é 
 - Na Vercel, configure `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` e `FIREBASE_WEB_API_KEY` para o Firebase.
 - Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` para as imagens.
 - Defina `NEXT_PUBLIC_SITE_URL` com a origem pública final. Mantenha as chaves privadas nas configurações protegidas da hospedagem.
+- Defina `BRASA_ADMIN_UID` com o UID verificado do proprietário no Firebase Auth (alternativa ao claim `admin: true`) e, opcionalmente, `BRASA_SECURITY_SECRET` (segredo aleatório de 32 bytes) para assinar as chaves de rate limiting.
 - Ative o provedor E-mail/Senha no Firebase Auth. Depois de verificar o e-mail da conta administrativa, conceda o papel com `node --env-file=.env.local scripts/autorizar-admin-firebase.mjs UID`. A opção **Importar demonstração** no painel inicializa um catálogo de portfólio.
 - Para importar um catálogo existente, use uma cópia SQLite exportada do D1 e uma cópia local dos objetos do R2. Primeiro execute `node scripts/migrar-d1.mjs --banco CAMINHO.sqlite` para conferir as contagens. Depois execute `node --env-file=.env.local scripts/migrar-d1.mjs --banco CAMINHO.sqlite --imagens PASTA --aplicar`. O importador preserva os IDs, vínculos, chaves de pedido e links de avaliação. Cadastre as contas administrativas no Firebase separadamente.
 
-O site prepara pedidos para o WhatsApp, onde o restaurante confirma e combina o pagamento. Carrinho e favoritos persistem no navegador. Backups operacionais e limpeza de imagens órfãs ainda precisam de configuração.
+O site prepara pedidos para o WhatsApp, onde o restaurante confirma e combina o pagamento. Carrinho e favoritos persistem no navegador. Backups operacionais e limpeza de imagens órfãs ainda precisam de configuração (veja o guia de backup em [SECURITY.md](SECURITY.md)).
 
 ### Presença pública e páginas de apoio
 

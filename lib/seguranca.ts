@@ -2,15 +2,14 @@ import 'server-only';
 import {createHmac, createHash} from 'node:crypto';
 import {isIP} from 'node:net';
 import {bancoBrasa} from './provedores/firebase';
-import {avaliarLimites, type Contadores, type EscopoLimite} from './seguranca-core';
+import {avaliarLimites, extrairOrigemCliente, type Contadores, type EscopoLimite} from './seguranca-core';
 
 const diaMs = 24 * 60 * 60_000;
 
 // Somente a Vercel fornece um IP de origem confiável neste deploy.
 // Fora dela, não aceitar cabeçalhos de IP fornecidos pelo cliente.
 function chaveLimite(requisicao: Request, escopo: EscopoLimite) {
-  const ip = process.env.VERCEL ? (requisicao.headers.get('x-forwarded-for') ?? '').trim() : '';
-  const origem = isIP(ip) ? ip : 'origem-desconhecida';
+  const origem = process.env.VERCEL ? extrairOrigemCliente(requisicao.headers, isIP) : 'origem-desconhecida';
   const segredo = process.env.BRASA_SECURITY_SECRET || process.env.FIREBASE_PRIVATE_KEY ||
     (!process.env.VERCEL && process.env.FIRESTORE_EMULATOR_HOST ? 'brasa-emulador-local' : '');
   if (!segredo) throw new Error('Configuração de segurança indisponível.');

@@ -98,3 +98,22 @@ export function respostaErroCorpo(erro: unknown): Response | null {
     ? Response.json({erro:erro.message},{status:erro.status,headers:{'Cache-Control':'no-store'}})
     : null;
 }
+
+/**
+ * Extrai a origem confiável para rate limiting atrás do proxy da Vercel.
+ * Prefere `x-real-ip` quando válido; em `x-forwarded-for` com múltiplos IPs,
+ * usa o último item não vazio apenas se for válido (evita spoofing do prefixo pelo cliente).
+ */
+export function extrairOrigemCliente(
+  cabecalhos: Pick<Headers, 'get'>,
+  validarIp: (valor: string) => number,
+): string {
+  const realIp = (cabecalhos.get('x-real-ip') ?? '').trim();
+  if (realIp && validarIp(realIp) !== 0) return realIp;
+
+  const forwardedFor = cabecalhos.get('x-forwarded-for') ?? '';
+  const partes = forwardedFor.split(',').map(parte => parte.trim()).filter(Boolean);
+  const ultimo = partes.at(-1);
+  return ultimo && validarIp(ultimo) !== 0 ? ultimo : 'origem-desconhecida';
+}
+
